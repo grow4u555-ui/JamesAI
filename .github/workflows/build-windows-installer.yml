@@ -29,14 +29,18 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install test dependency
-        run: python -m pip install requests
+      - name: Install full desktop runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r sandbox/requirements.txt
 
-      - name: Validate Python modules and run agent tests
+      - name: Validate Python modules, imports and agent tests
         shell: pwsh
         run: |
           python -m compileall -q launcher.py sandbox
           if ($LASTEXITCODE -ne 0) { throw "Python syntax validation failed." }
+          python -c "import psutil, requests; from fpdf import FPDF; from sandbox.local_agents import run_agent_pipeline; import launcher; print('JamesAI desktop runtime imports OK')"
+          if ($LASTEXITCODE -ne 0) { throw "Desktop runtime dependency/import validation failed." }
           python -m unittest sandbox.test_local_agents -v
           if ($LASTEXITCODE -ne 0) { throw "Local agent tests failed." }
 
