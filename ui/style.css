@@ -213,3 +213,60 @@ button:hover{filter:brightness(1.12)}
  .diagnostic-copy span{font-size:.68rem}
  .diagnostic-action{padding:7px;font-size:.42rem}
 }
+
+
+/* Full-viewport reactor ambience. The center widget itself is removed. */
+body{
+    position:relative;
+    isolation:isolate;
+    background:#020916;
+}
+body::before{
+    content:"";
+    position:fixed;
+    inset:0;
+    z-index:-2;
+    pointer-events:none;
+    background:
+        radial-gradient(circle at 50% 48%,rgba(0,243,255,.16) 0,rgba(0,155,255,.09) 10%,transparent 23%),
+        radial-gradient(circle at 50% 48%,transparent 0 13%,rgba(0,150,255,.16) 13.2%,transparent 13.6% 22%,rgba(0,243,255,.10) 22.2%,transparent 22.6%),
+        radial-gradient(ellipse at 50% 50%,#0a2040 0%,#041329 48%,#020916 100%);
+    background-size:cover;
+}
+body::after{
+    content:"";
+    position:fixed;
+    z-index:-1;
+    pointer-events:none;
+    width:min(72vmin,780px);
+    aspect-ratio:1;
+    left:50%;
+    top:47%;
+    transform:translate(-50%,-50%);
+    border:2px dashed rgba(0,243,255,.12);
+    border-radius:50%;
+    box-shadow:0 0 55px rgba(0,180,255,.08),inset 0 0 55px rgba(0,180,255,.05);
+}
+.hud-container{position:relative;z-index:1}
+.center-core{
+    min-height:680px;
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    justify-content:flex-start;
+    gap:16px;
+}
+.center-core .diagnostics-panel,
+.center-core .hardware-monitor,
+.center-core .panel-footnote{flex:0 0 auto}
+.center-empty-space{flex:1;min-height:220px}
+@media(max-width:900px){
+    body::after{width:min(82vmin,620px);top:52%}
+    .center-core{min-height:420px}
+    .center-empty-space{min-height:120px}
+}
+@media(max-width:620px){
+    body::after{width:92vmin;top:48%}
+    .center-core{min-height:0}
+    .center-empty-space{min-height:70px}
+}
