@@ -24,6 +24,7 @@ import psutil
 import requests
 from fpdf import FPDF
 from sandbox.local_agents import run_agent_pipeline
+from sandbox.security_assessment import assess_web_target
 
 ROOT = Path(__file__).resolve().parent / "ui"
 HOST = "127.0.0.1"
@@ -632,6 +633,20 @@ class JamesAIHandler(SimpleHTTPRequestHandler):
                                       "message": "Multi-agent pipeline completed real local inference."})
                 self._send_json(result)
             except (ValueError, RuntimeError, requests.RequestException, json.JSONDecodeError) as exc:
+                self._send_json({"ok": False, "error": str(exc)[:400]}, 400)
+            return
+        if parsed.path == "/api/security/assess":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length > 4096:
+                    raise ValueError("Assessment request is too large.")
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                result = assess_web_target(
+                    payload.get("target", ""),
+                    authorization_confirmed=payload.get("authorization_confirmed") is True,
+                )
+                self._send_json(result)
+            except (ValueError, RuntimeError, json.JSONDecodeError) as exc:
                 self._send_json({"ok": False, "error": str(exc)[:400]}, 400)
             return
         if parsed.path == "/api/chat":
