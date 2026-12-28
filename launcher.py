@@ -336,6 +336,138 @@ def make_pdf(lines):
     return bytes(pdf.output())
 
 
+
+def render_connect_page(service):
+    """Render a real, service-specific setup page on the local desktop server."""
+    service = service if service in {
+        "local-ai", "ollama", "cloud", "agents", "sandbox", "voice", "memory"
+    } else "unknown"
+
+    ollama = get_ollama_info()
+    ai = get_ai_health()
+    pages = {
+        "local-ai": {
+            "title": "LOCAL AI ENGINE",
+            "description": "JamesAI uses a model running locally through Ollama. The desktop agent must stay open.",
+            "steps": [
+                "Make sure the Ollama runtime is installed and running.",
+                "Download at least one model in Ollama, for example: ollama pull qwen3.5:4b",
+                "Return to the main JamesAI page and press RECHECK."
+            ],
+            "state": ("AI MODEL READY" if ai.get("ready") else
+                      "OLLAMA RUNNING, MODEL CHECK PENDING" if ollama.get("running") and ollama.get("models") else
+                      "OLLAMA NOT RUNNING" if ollama.get("installed") else "OLLAMA NOT INSTALLED"),
+            "action": '<button id="check-service" class="action">CHECK LOCAL AI</button><a class="secondary" href="/connect?service=ollama">SET UP OLLAMA</a>'
+        },
+        "ollama": {
+            "title": "OLLAMA RUNTIME",
+            "description": "Control the Ollama service installed on this Windows PC.",
+            "steps": [
+                "If Ollama is not installed, install it using the official Windows installer.",
+                "If it is installed but stopped, use START OLLAMA below.",
+                "Download a model after Ollama starts, for example: ollama pull qwen3.5:4b."
+            ],
+            "state": ("RUNNING · " + str(ollama.get("model_count", 0)) + " MODEL(S)" if ollama.get("running") else
+                      "INSTALLED · STOPPED" if ollama.get("installed") else "NOT INSTALLED"),
+            "action": ('<button id="start-ollama" class="action">START OLLAMA</button>' if ollama.get("installed") and not ollama.get("running") else
+                       '<button id="check-service" class="action">RECHECK STATUS</button>') +
+                      '<a class="secondary" href="https://ollama.com/download/windows" target="_blank" rel="noopener">OFFICIAL OLLAMA INSTALLER</a>'
+        },
+        "cloud": {
+            "title": "CLOUD MODEL ROUTER",
+            "description": "This repository currently runs local Ollama inference. Cloud-provider routing is not yet connected to the desktop request pipeline.",
+            "steps": [
+                "Do not paste API keys into this public website or commit them to GitHub.",
+                "The .env.example file lists provider key names, but setting a key alone will not enable cloud inference in this build.",
+                "Use the Local AI Engine with Ollama until cloud routing is implemented."
+            ],
+            "state": "CLOUD ROUTING NOT IMPLEMENTED",
+            "action": '<a class="secondary" href="/connect?service=local-ai">OPEN LOCAL AI SETUP</a>'
+        },
+        "agents": {
+            "title": "MULTI-AGENT CORE",
+            "description": "The multi-agent pipeline runs through the local desktop service and requires a responding Ollama model.",
+            "steps": [
+                "Start the JamesAI desktop app.",
+                "Start Ollama and make sure at least one model is installed.",
+                "Run a small task from the main page with Pilot Mode enabled."
+            ],
+            "state": "READY" if ai.get("ready") else "WAITING FOR A WORKING LOCAL MODEL",
+            "action": '<button id="check-service" class="action">CHECK AGENT STATUS</button><a class="secondary" href="/connect?service=ollama">SET UP OLLAMA</a>'
+        },
+        "sandbox": {
+            "title": "SECURE SANDBOX",
+            "description": "A dedicated isolated execution runtime is not implemented in this build yet.",
+            "steps": [
+                "No sandbox connection can be established from this page at present.",
+                "Do not use the current agent to execute untrusted code or files.",
+                "Sandbox support must be added and tested before this service can report ONLINE."
+            ],
+            "state": "NOT IMPLEMENTED · OFFLINE",
+            "action": '<span class="notice">No connect action is available until the isolated runtime is implemented.</span>'
+        },
+        "voice": {
+            "title": "VOICE INTERFACE",
+            "description": "Check whether this browser can grant microphone access. Microphone permission alone does not mean speech recognition is configured.",
+            "steps": [
+                "Click TEST MICROPHONE and allow access when the browser asks.",
+                "Use a working microphone input in Windows Sound Settings.",
+                "Speech-to-text integration is a separate feature and is not activated by microphone permission alone."
+            ],
+            "state": "MICROPHONE PERMISSION NOT CHECKED",
+            "action": '<button id="test-mic" class="action">TEST MICROPHONE</button>'
+        },
+        "memory": {
+            "title": "PERSONAL MEMORY",
+            "description": "Persistent personal-memory storage is not implemented in this build yet.",
+            "steps": [
+                "No local memory database is currently connected.",
+                "Chat messages are not saved as persistent personal memory by this service.",
+                "A database schema, storage layer, and privacy controls are required before this can be enabled."
+            ],
+            "state": "NOT IMPLEMENTED · OFFLINE",
+            "action": '<span class="notice">Memory setup will be available after the local storage layer is implemented.</span>'
+        },
+        "unknown": {
+            "title": "UNKNOWN SERVICE",
+            "description": "The requested connection service is not recognized.",
+            "steps": ["Return to the JamesAI dashboard and choose a listed service."],
+            "state": "INVALID SERVICE",
+            "action": '<a class="secondary" href="/">BACK TO JAMESAI</a>'
+        }
+    }
+    item = pages[service]
+    steps = "".join("<li>" + html.escape(step) + "</li>" for step in item["steps"])
+    title = html.escape(item["title"])
+    description = html.escape(item["description"])
+    state = html.escape(item["state"])
+    action = item["action"]
+    return """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#030a16"><title>JamesAI Connect · """ + title + """</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:24px;background:radial-gradient(circle at 50% 0,#0b2850,#030a16 68%);color:#e8faff;font-family:Segoe UI,Arial,sans-serif;display:grid;place-items:center}
+main{width:min(760px,100%);padding:clamp(20px,5vw,38px);border:1px solid #00f3ff55;border-radius:16px;background:#061429ed;box-shadow:0 0 42px #008cff18}
+.kicker{font:600 11px monospace;letter-spacing:2px;color:#48ffd0}h1{font:700 clamp(22px,4vw,32px) monospace;color:#00f3ff;margin:10px 0 14px}
+p,li{line-height:1.6;color:#a9c0d2}.state{margin:22px 0;padding:14px;border:1px solid #ffc85766;border-left:3px solid #ffc857;border-radius:8px;color:#ffc857;font:600 13px monospace}
+h2{font:600 14px monospace;color:#48ffd0;letter-spacing:1px}ol{padding-left:22px}li{padding:5px 0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}button,.secondary{display:inline-block;padding:12px 15px;border:1px solid #00f3ff88;border-radius:7px;background:#007dff22;color:#00f3ff;text-decoration:none;font:700 12px monospace;cursor:pointer}
+.notice{color:#ffc857;font-size:13px}#result{margin-top:16px;color:#48ffd0;white-space:pre-wrap;line-height:1.5}.back{display:inline-block;margin-top:25px;color:#8ba7bd}
+</style></head><body><main>
+<div class="kicker">JAMESAI LOCAL DESKTOP SERVICE</div><h1>""" + title + """</h1>
+<p>""" + description + """</p><div class="state" id="state">STATUS: """ + state + """</div>
+<h2>SETUP / RECOVERY STEPS</h2><ol>""" + steps + """</ol>
+<div class="actions">""" + action + """</div><div id="result" role="status" aria-live="polite"></div>
+<a class="back" href="/">← BACK TO JAMESAI DASHBOARD</a>
+</main><script>
+const result=document.getElementById('result'),state=document.getElementById('state');
+async function check(){try{const r=await fetch('/api/system',{cache:'no-store'});if(!r.ok)throw new Error('Desktop service check failed');const d=await r.json();const o=d.ollama||{};const a=d.ai||{};state.textContent='STATUS: '+(a.ready?'AI MODEL READY':o.running?'OLLAMA RUNNING · '+(o.model_count||0)+' MODEL(S)':o.installed?'OLLAMA INSTALLED · STOPPED':'OLLAMA NOT INSTALLED');result.textContent='Desktop API connected. '+(a.message||o.error||'Status refreshed.');}catch(e){result.textContent=e.message;}}
+const start=document.getElementById('start-ollama');if(start)start.addEventListener('click',async()=>{start.disabled=true;start.textContent='STARTING...';result.textContent='Starting local Ollama service...';try{const r=await fetch('/api/actions/start-ollama',{method:'POST'});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'Ollama could not start');result.textContent=d.message;await check();}catch(e){result.textContent=e.message+' Open Ollama manually and retry.';}finally{start.disabled=false;start.textContent='START OLLAMA';}});
+const checkButton=document.getElementById('check-service');if(checkButton)checkButton.addEventListener('click',check);
+const mic=document.getElementById('test-mic');if(mic)mic.addEventListener('click',async()=>{try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});stream.getTracks().forEach(t=>t.stop());state.textContent='STATUS: MICROPHONE ACCESS GRANTED';result.textContent='Microphone permission works. Speech recognition still needs its own engine integration.';}catch(e){state.textContent='STATUS: MICROPHONE ACCESS DENIED';result.textContent='Allow microphone permission in your browser and Windows privacy settings. '+e.message;}});
+</script></body></html>"""
+
+
 class JamesAIHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -374,6 +506,16 @@ class JamesAIHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path == "/connect":
+            service = parse_qs(parsed.query).get("service", ["unknown"])[0]
+            body = render_connect_page(service).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if parsed.path == "/api/health":
             self._send_json({"ok": True, "service": "JamesAI Desktop API"})
             return
