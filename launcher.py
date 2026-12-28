@@ -1,31 +1,29 @@
-"""JamesAI local desktop server with hardware, Ollama and service-connect routes."""
+"""JamesAI local desktop server and safe, authorized security assessment tools."""
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
+from urllib.request import Request, urlopen
+from urllib.error import URLError, HTTPError
+import datetime
 import html
+import ipaddress
 import json
 import shutil
+import socket
+import ssl
 import subprocess
 import threading
 import webbrowser
 
 import psutil
 import requests
+from fpdf import FPDF
 
 ROOT = Path(__file__).resolve().parent / "ui"
 HOST = "127.0.0.1"
 PORT = 8765
 OLLAMA_TAGS_URL = "http://127.0.0.1:11434/api/tags"
-
-SERVICE_INFO = {
-    "local-ai": ("Local AI Engine", "Uses the Ollama runtime on this computer. Install and start Ollama, then download at least one model."),
-    "ollama": ("Ollama Runtime", "Checks the Ollama API and lists locally installed models."),
-    "cloud": ("Cloud Model Router", "Cloud provider configuration is not implemented yet. Do not enter API keys on the public GitHub Pages website."),
-    "agents": ("Multi-Agent Core", "The agent orchestration service is not implemented yet."),
-    "sandbox": ("Secure Sandbox", "The isolated execution environment is not implemented yet. No commands will be run from this connection page."),
-    "voice": ("Voice Interface", "Voice engine integration is not implemented yet."),
-    "memory": ("Personal Memory", "Persistent local memory storage is not implemented yet."),
-}
+LAST_ASSESSMENT = []
 
 
 def get_gpu_info():
@@ -74,6 +72,121 @@ def get_system_info():
             "gpu": get_gpu_info(), "ollama": get_ollama_info()}
 
 
+def normalize_target(value):
+    value = (value or "").strip()
+    if not value or len(value) > 253:
+        raise ValueError("Enter a valid domain or HTTP/HTTPS URL.")
+    if "://" not in value:
+        value = "https://" + value
+    parsed = urlparse(value)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError("Only valid HTTP or HTTPS targets are supported.")
+    if parsed.username or parsed.password:
+        raise ValueError("URLs containing embedded credentials are not accepted.")
+    if parsed.port and parsed.port not in (80, 443, 8080, 8443):
+        raise ValueError("Only standard web ports 80, 443, 8080 and 8443 are allowed.")
+    host = parsed.hostname.encode("idna").decode("ascii")
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))
+    return value, host
+
+
+def safe_http_get(url):
+    request = Request(url, headers={"User-Agent": "JamesAI-Authorized-Audit/1.0"})
+    with urlopen(request, timeout=8, context=ssl.create_default_context()) as response:
+        body = response.read(512 * 1024)
+        return response.status, dict(response.headers.items()), body
+
+
+def run_recon(target):
+    url, host = normalize_target(target)
+    addresses = sorted({item[4][0] for item in socket.getaddrinfo(host, None)})
+    status, headers, body = safe_http_get(url)
+    lines = [
+        "[RECON] Target: " + url,
+        "[RECON] DNS addresses: " + ", ".join(addresses),
+        "[RECON] HTTP response: " + str(status),
+        "[RECON] Server header: " + headers.get("Server", "Not disclosed"),
+        "[RECON] Content type: " + headers.get("Content-Type", "Unknown"),
+        "[RECON] Response bytes inspected: " + str(len(body)),
+        "[RECON] Scope: passive DNS + one HTTP GET. No port scan or exploit was run."
+    ]
+    return lines
+
+
+def run_vulnscan(target):
+    url, host = normalize_target(target)
+    status, headers, body = safe_http_get(url)
+    expected = {
+        "Strict-Transport-Security": "HSTS",
+        "Content-Security-Policy": "CSP",
+        "X-Content-Type-Options": "X-Content-Type-Options",
+        "Referrer-Policy": "Referrer-Policy",
+        "Permissions-Policy": "Permissions-Policy"
+    }
+    lines = ["[VULNSCAN] Target: " + url, "[VULNSCAN] HTTP status: " + str(status)]
+    missing = []
+    for header, label in expected.items():
+        if header in headers:
+            lines.append("[PASS] " + label + " header present")
+        else:
+            missing.append(label)
+            lines.append("[FINDING] Missing " + label + " response header")
+    if url.startswith("http://"):
+        lines.append("[FINDING] Target uses HTTP. HTTPS is recommended.")
+    else:
+        try:
+            context = ssl.create_default_context()
+            with socket.create_connection((host, 443), timeout=5) as raw:
+                with context.wrap_socket(raw, server_hostname=host) as tls:
+                    cert = tls.getpeercert()
+                    expiry = cert.get("notAfter")
+                    if expiry:
+                        lines.append("[TLS] Certificate expires: " + expiry)
+                    lines.append("[PASS] TLS certificate validated by system trust store")
+        except (OSError, ssl.SSLError) as exc:
+            lines.append("[FINDING] TLS check failed: " + str(exc)[:180])
+    lines.append("[SUMMARY] " + str(len(missing)) + " recommended security header(s) missing.")
+    lines.append("[SCOPE] Non-intrusive HTTP/TLS checks only. No fuzzing, brute force or exploit traffic.")
+    return lines
+
+
+def run_safe_exploit_review():
+    if not LAST_ASSESSMENT:
+        raise ValueError("Run RECON or VULNSCAN first. Exploit mode creates a safe verification plan, not an exploit payload.")
+    lines = [
+        "[SAFE-POC] Active exploitation is disabled in this build.",
+        "[SAFE-POC] No payload, shellcode, persistence, credential theft or remote command is generated.",
+        "[SAFE-POC] Verification plan based on the latest assessment:"
+    ]
+    for finding in LAST_ASSESSMENT:
+        if "[FINDING]" in finding:
+            lines.append("[CHECK] " + finding.replace("[FINDING]", "").strip())
+    lines.extend([
+        "[SAFE-POC] Reproduce only in an isolated lab with a disposable test account.",
+        "[SAFE-POC] Capture request/response evidence, confirm impact, then apply the recommended fix."
+    ])
+    return lines
+
+
+def make_pdf(lines):
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    pdf.set_font("Helvetica", "B", 18)
+    pdf.cell(0, 12, "JamesAI Security Assessment", new_x="LMARGIN", new_y="NEXT")
+    pdf.set_font("Helvetica", size=10)
+    pdf.cell(0, 8, "Generated: " + datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+             new_x="LMARGIN", new_y="NEXT")
+    pdf.ln(4)
+    for line in lines:
+        safe_line = line.encode("latin-1", "replace").decode("latin-1")
+        pdf.multi_cell(0, 6, safe_line)
+    return bytes(pdf.output())
+
+
 class JamesAIHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
@@ -82,49 +195,6 @@ class JamesAIHandler(SimpleHTTPRequestHandler):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def _send_connect_page(self, service):
-        title, detail = SERVICE_INFO.get(service, ("Unknown service", "This service is not recognized."))
-        status = "SETUP REQUIRED"
-        if service in ("ollama", "local-ai"):
-            ollama = get_ollama_info()
-            if ollama["running"] and ollama["model_count"]:
-                status = "CONNECTED"
-                detail = "Ollama is responding. Models detected: " + ", ".join(
-                    model["name"] for model in ollama["models"]
-                )
-            elif ollama["running"]:
-                status = "RUNTIME ONLINE, NO MODELS"
-                detail = "Ollama is running, but no models are installed. Download a model using the Ollama application or CLI."
-            elif ollama["installed"]:
-                status = "OLLAMA INSTALLED, NOT RUNNING"
-                detail = "Start Ollama from the Windows Start menu, then return and refresh the JamesAI page."
-            else:
-                status = "OLLAMA NOT INSTALLED"
-                detail = "Install Ollama from https://ollama.com/download, start it, and then return to JamesAI."
-        safe_title = html.escape(title)
-        safe_status = html.escape(status)
-        safe_detail = html.escape(detail)
-        page = f"""<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>JamesAI | Connect {safe_title}</title>
-<style>
-body{{margin:0;min-height:100vh;display:grid;place-items:center;background:#030a16;color:#eafaff;font:18px Segoe UI,sans-serif}}
-main{{width:min(620px,88vw);padding:30px;border:1px solid #087b91;border-radius:14px;background:#07172a;box-shadow:0 0 35px #00d9ff18}}
-h1{{color:#00eaff;font:700 22px Segoe UI,sans-serif;letter-spacing:2px}}
-.state{{color:#48ffd0;font-weight:700;letter-spacing:1px}}p{{line-height:1.6;color:#b5c9d8}}
-a{{display:inline-block;margin-top:18px;padding:12px 18px;border-radius:7px;background:linear-gradient(90deg,#0877ff,#00eaff);color:#00101c;text-decoration:none;font-weight:700}}
-</style><main><h1>JAMESAI CONNECTION</h1><h2>{safe_title}</h2>
-<div class="state">{safe_status}</div><p>{safe_detail}</p>
-<p>This page is served by the JamesAI desktop service on this computer. It does not send your local data to GitHub Pages.</p>
-<a href="/">RETURN TO JAMESAI</a></main></html>"""
-        body = page.encode("utf-8")
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -141,15 +211,49 @@ a{{display:inline-block;margin-top:18px;padding:12px 18px;border-radius:7px;back
         if parsed.path == "/api/ollama":
             self._send_json(get_ollama_info())
             return
-        if parsed.path == "/connect":
-            service = parse_qs(parsed.query).get("service", [""])[0]
-            self._send_connect_page(service)
-            return
         if parsed.path.startswith("/api/"):
             self._send_json({"ok": False, "error": "API endpoint not found"}, 404)
             return
         self.path = parsed.path
         super().do_GET()
+
+    def do_POST(self):
+        global LAST_ASSESSMENT
+        parsed = urlparse(self.path)
+        if not parsed.path.startswith("/api/tools/"):
+            self._send_json({"ok": False, "error": "Endpoint not found"}, 404)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length > 4096:
+                raise ValueError("Request is too large.")
+            payload = json.loads(self.rfile.read(length) or b"{}")
+            tool = parsed.path.rsplit("/", 1)[-1]
+            if tool == "pdfgen":
+                if not LAST_ASSESSMENT:
+                    raise ValueError("No assessment report exists yet. Run RECON or VULNSCAN first.")
+                body = make_pdf(LAST_ASSESSMENT)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/pdf")
+                self.send_header("Content-Disposition", 'attachment; filename="JamesAI-Security-Report.pdf"')
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            if tool == "recon":
+                lines = run_recon(payload.get("target", ""))
+            elif tool == "vulnscan":
+                lines = run_vulnscan(payload.get("target", ""))
+            elif tool == "exploit":
+                lines = run_safe_exploit_review()
+            else:
+                self._send_json({"ok": False, "error": "Unknown tool."}, 404)
+                return
+            LAST_ASSESSMENT = LAST_ASSESSMENT + lines if tool == "exploit" else lines
+            self._send_json({"ok": True, "tool": tool, "lines": lines})
+        except (ValueError, OSError, URLError, HTTPError, ssl.SSLError,
+                socket.gaierror, json.JSONDecodeError) as exc:
+            self._send_json({"ok": False, "error": str(exc)[:400]}, 400)
 
     def log_message(self, fmt, *args):
         return

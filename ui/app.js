@@ -79,7 +79,7 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             document.getElementById('hardware-state').textContent = 'DESKTOP AGENT NOT FOUND';
             document.getElementById('telemetry-footnote').textContent =
-                'This is the public web demo. Install and launch JamesAI on Windows to read local hardware and Ollama status.';
+                'Desktop agent is offline. Launch the installed JamesAI app to enable local tools and hardware telemetry.';
             document.getElementById('ollama-summary').textContent = 'OLLAMA: LOCAL CONNECTION UNAVAILABLE';
             document.getElementById('model-list').textContent = 'Open the installed desktop app to detect local models.';
             setMetric('cpu-value', 'cpu-bar', NaN);
@@ -90,20 +90,92 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
+    const targetInput = document.getElementById('target-input');
+    const terminalState = document.getElementById('terminal-state');
+    const isLocalApp = ['127.0.0.1', 'localhost'].includes(window.location.hostname);
+
+    async function runTool(tool, target) {
+        if (!isLocalApp) {
+            const params = new URLSearchParams({ tool, target });
+            const opened = window.open('http://127.0.0.1:8765/?' + params.toString(), '_blank');
+            appendLog(opened ? '[CONNECT] Opening the installed JamesAI desktop agent...' :
+                '[ERROR] Browser blocked the local app window. Start JamesAI and open http://127.0.0.1:8765 manually.');
+            return;
+        }
+        if (tool !== 'pdfgen' && !target) {
+            appendLog('[INPUT REQUIRED] Enter a target URL or domain first.');
+            targetInput.focus();
+            return;
+        }
+        if (tool !== 'pdfgen' && !window.confirm('Confirm that you own this target or have explicit written authorization to assess it. Continue?')) {
+            appendLog('[CANCELLED] Authorization was not confirmed.');
+            return;
+        }
+
+        const button = document.querySelector('[data-tool="' + tool + '"]');
+        if (button) { button.disabled = true; button.textContent = 'RUNNING...'; }
+        terminalState.textContent = tool.toUpperCase() + ' RUNNING';
+        appendLog('[TASK] ' + tool.toUpperCase() + (target ? ' -> ' + target : ' -> latest assessment'));
+        try {
+            const response = await fetch('/api/tools/' + tool, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ target })
+            });
+            if (!response.ok) {
+                let message = 'Request failed (' + response.status + ')';
+                try { const data = await response.json(); message = data.error || message; } catch (_) {}
+                throw new Error(message);
+            }
+            if (tool === 'pdfgen') {
+                const blob = await response.blob();
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'JamesAI-Security-Report.pdf';
+                link.click();
+                URL.revokeObjectURL(url);
+                appendLog('[SUCCESS] PDF report generated and downloaded.');
+            } else {
+                const data = await response.json();
+                (data.lines || [JSON.stringify(data)]).forEach(line => appendLog(line));
+                appendLog('[SUCCESS] ' + tool.toUpperCase() + ' completed.');
+            }
+            terminalState.textContent = 'LOCAL AGENT READY';
+            statusText.textContent = tool.toUpperCase() + ' COMPLETE';
+            reactor.style.filter = 'drop-shadow(0 0 15px #48ffd0)';
+        } catch (error) {
+            appendLog('[ERROR] ' + error.message);
+            terminalState.textContent = 'TASK FAILED';
+            statusText.textContent = 'TASK FAILED';
+        } finally {
+            if (button) {
+                button.disabled = false;
+                button.textContent = tool.toUpperCase();
+            }
+        }
+    }
+
+    document.querySelectorAll('[data-tool]').forEach(button => {
+        button.addEventListener('click', () => runTool(button.dataset.tool, targetInput.value.trim()));
+    });
+
     const handleSend = () => {
         const text = userInput.value.trim();
         if (!text) return;
         appendLog('[YOU] ' + text);
-        appendLog('[NOTICE] AI task execution will be enabled after the agent API is integrated.');
+        appendLog('[INFO] Use the target field with RECON or VULNSCAN, then PDFGEN to export results.');
         userInput.value = '';
-        statusText.textContent = 'AGENT BACKEND NOT CONNECTED';
-        reactor.style.filter = 'drop-shadow(0 0 15px #ffc857)';
     };
-
     sendBtn.addEventListener('click', handleSend);
-    userInput.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') handleSend();
-    });
+    userInput.addEventListener('keydown', event => { if (event.key === 'Enter') handleSend(); });
+
+    const params = new URLSearchParams(window.location.search);
+    const requestedTool = params.get('tool');
+    if (requestedTool && ['recon', 'vulnscan', 'exploit', 'pdfgen'].includes(requestedTool)) {
+        targetInput.value = params.get('target') || '';
+        if (isLocalApp) window.setTimeout(() => runTool(requestedTool, targetInput.value.trim()), 500);
+    }
 
     document.querySelectorAll('[data-connect]').forEach((button) => {
         button.addEventListener('click', () => {
