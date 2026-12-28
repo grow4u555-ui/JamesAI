@@ -10,5 +10,3 @@ if (-not (Test-Path $PythonExe)) {
 }
 
 Start-Process -FilePath $PythonExe -ArgumentList @($Launcher) -WorkingDirectory $InstallDir -WindowStyle Hidden
-Start-Sleep -Seconds 2
-Start-Process "http://127.0.0.1:8765"
