@@ -68,3 +68,11 @@ button:hover{filter:brightness(1.12)}
 .model-list{font-size:.7rem;color:var(--muted);line-height:1.35;overflow-wrap:anywhere}
 .hardware-monitor.is-live .monitor-title small{color:var(--green)}
 @media(max-width:900px){.hardware-monitor{gap:8px}}
+
+
+/* Per-service connect actions */
+.connection-card{grid-template-columns:38px minmax(0,1fr) auto auto}
+.connect-btn{padding:7px 9px;border:1px solid rgba(0,243,255,.38);border-radius:5px;background:rgba(0,125,255,.12);color:var(--cyan);font-family:'Orbitron',sans-serif;font-size:.48rem;letter-spacing:.4px;white-space:nowrap}
+.connect-btn:hover{background:rgba(0,243,255,.2);box-shadow:0 0 12px rgba(0,243,255,.2)}
+.connect-btn:disabled{opacity:.45;cursor:wait}
+@media(max-width:620px){.connection-card{grid-template-columns:34px minmax(0,1fr) auto}.connection-state{grid-column:2;grid-row:2}.connect-btn{grid-column:3;grid-row:1/3}}
