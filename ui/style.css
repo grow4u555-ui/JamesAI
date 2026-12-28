@@ -177,3 +177,39 @@ button:hover{filter:brightness(1.12)}
     .console-footer{flex-wrap:wrap}
     .console-footer #user-input{flex:1 1 100%;order:2}
 }
+
+
+/* Live connection diagnostics: actual detected states and actionable fixes */
+.diagnostics-panel{
+    width:100%;
+    flex:0 0 auto;
+    padding:14px 15px;
+    border:1px solid rgba(0,243,255,.3);
+    border-radius:12px;
+    background:linear-gradient(145deg,rgba(4,23,45,.92),rgba(1,9,21,.82));
+    box-shadow:inset 0 0 22px rgba(0,140,255,.06),0 0 18px rgba(0,180,255,.04);
+}
+.diagnostics-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:9px;border-bottom:1px solid var(--border-glow)}
+.diagnostics-kicker{display:block;margin-bottom:4px;color:var(--green);font-family:'Orbitron',sans-serif;font-size:.48rem;letter-spacing:1px}
+.diagnostics-heading h2{font-size:.72rem}
+.diagnostics-refresh{padding:7px 10px;border:1px solid rgba(0,243,255,.4);border-radius:5px;background:rgba(0,125,255,.12);color:var(--cyan);font-size:.48rem}
+.diagnostics-refresh:disabled{opacity:.55;cursor:wait}
+.diagnostics-summary{padding:9px 0 5px;color:var(--amber);font-family:'Orbitron',sans-serif;font-size:.53rem;letter-spacing:.5px}
+.diagnostics-summary.is-clear{color:var(--green)}
+.diagnostics-list{display:flex;flex-direction:column;gap:7px;max-height:240px;overflow-y:auto}
+.diagnostic-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 10px;border:1px solid rgba(255,200,87,.18);border-left:2px solid var(--amber);border-radius:6px;background:rgba(1,8,18,.55)}
+.diagnostic-item.is-clear{border-color:rgba(72,255,208,.2);border-left-color:var(--green)}
+.diagnostic-copy{min-width:0;display:flex;flex-direction:column;gap:3px}
+.diagnostic-copy strong{color:#e8faff;font-family:'Orbitron',sans-serif;font-size:.53rem;letter-spacing:.35px}
+.diagnostic-copy span{color:var(--muted);font-size:.72rem;line-height:1.25}
+.diagnostic-action{padding:7px 9px;border:1px solid rgba(0,243,255,.35);border-radius:5px;background:rgba(0,125,255,.12);color:var(--cyan);font-family:'Orbitron',sans-serif;font-size:.45rem;white-space:nowrap}
+.diagnostic-action:disabled{opacity:.45;cursor:default}
+.diagnostic-empty{padding:8px 0;color:var(--green);font-size:.75rem}
+@media(max-width:620px){
+ .diagnostics-panel{padding:12px}
+ .diagnostics-list{max-height:300px}
+ .diagnostic-item{grid-template-columns:minmax(0,1fr) auto;padding:8px}
+ .diagnostic-copy strong{font-size:.49rem}
+ .diagnostic-copy span{font-size:.68rem}
+ .diagnostic-action{padding:7px;font-size:.42rem}
+}
