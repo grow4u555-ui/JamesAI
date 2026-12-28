@@ -13,14 +13,14 @@
         <aside class="panel left-panel glass">
             <div class="panel-heading">
                 <h2>SYSTEM CONNECTIONS</h2>
-                <span class="connection-count" id="connection-count">01 / 08 ONLINE</span>
+                <span class="connection-count" id="connection-count">00 / 08 ONLINE</span>
             </div>
 
             <div class="connection-list" id="connection-list" aria-live="polite">
-                <div class="connection-card is-online" data-service="web">
+                <div class="connection-card is-pending" data-service="web">
                     <span class="connection-icon">WEB</span>
                     <div class="connection-copy"><strong>JAMESAI WEB UI</strong><small>Public interface loaded</small></div>
-                    <span class="connection-state"><i></i> ONLINE</span>
+                    <span class="connection-state"><i></i> PAGE LOADED</span>
                 </div>
                 <div class="connection-card is-pending" data-service="local-ai">
                     <span class="connection-icon">AI</span>
@@ -77,11 +77,11 @@
                 <div class="inner-core"></div>
                 <div class="glowing-center"></div>
             </div>
-            <div class="status-label" id="status-text">JAMESAI INTERFACE ONLINE</div>
+            <div class="status-label" id="status-text" class="is-offline">JAMESAI SYSTEM OFFLINE</div>
         </main>
 
         <aside class="panel right-panel glass">
-            <div class="panel-heading"><h2>MULTI-AGENT TERMINAL</h2><span class="terminal-state" id="terminal-state">LOCAL AGENT READY</span></div>
+            <div class="panel-heading"><h2>MULTI-AGENT TERMINAL</h2><span class="terminal-state" id="terminal-state">AGENT OFFLINE</span></div>
             <div class="tool-toolbar" aria-label="Security tools">
                 <input id="target-input" type="text" placeholder="Target URL or domain (example.com)" autocomplete="url" aria-label="Authorized target">
                 <div class="agent-badge-group">

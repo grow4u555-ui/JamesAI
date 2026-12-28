@@ -4,6 +4,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const terminal = document.getElementById('terminal');
     const statusText = document.getElementById('status-text');
     const reactor = document.getElementById('reactor');
+    const isLocalApp = ['127.0.0.1', 'localhost'].includes(window.location.hostname);
+    const LOCAL_AGENT_ORIGIN = 'http://127.0.0.1:8765';
+    const API_BASE = isLocalApp ? '' : LOCAL_AGENT_ORIGIN;
+
+    function setCoreStatus(online, detail) {
+        statusText.textContent = online ? 'JAMESAI SYSTEM ONLINE' : 'JAMESAI SYSTEM OFFLINE';
+        statusText.classList.toggle('is-online', online);
+        statusText.classList.toggle('is-offline', !online);
+        reactor.classList.toggle('is-online', online);
+        reactor.classList.toggle('is-offline', !online);
+        if (detail) statusText.setAttribute('title', detail);
+    }
+
+    setCoreStatus(false, 'Waiting for a connected AI engine and at least one available model.');
 
     const setService = (name, state, detail, online = false) => {
         const card = document.querySelector('[data-service="' + name + '"]');
@@ -34,7 +48,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function refreshHardware() {
         try {
-            const response = await fetch('/api/system', { cache: 'no-store' });
+            const response = await fetch(API_BASE + '/api/system', { cache: 'no-store' });
             if (!response.ok) throw new Error('Local desktop API unavailable');
             const data = await response.json();
             if (!data.ok) throw new Error('Telemetry endpoint returned an error');
@@ -55,6 +69,11 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             const ollama = data.ollama || {};
+            const aiReady = Boolean(ollama.running && (ollama.model_count || 0) > 0);
+            setCoreStatus(aiReady, aiReady
+                ? 'Local AI engine is responding and at least one Ollama model is available.'
+                : 'Desktop agent is reachable, but no usable local AI model is ready.');
+            terminalState.textContent = aiReady ? 'AI ENGINE ONLINE' : 'AI ENGINE OFFLINE';
             if (ollama.running) {
                 const count = ollama.model_count || 0;
                 document.getElementById('ollama-summary').textContent =
@@ -77,6 +96,8 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('connection-count').textContent =
                 String(onlineCount).padStart(2, '0') + ' / 08 ONLINE';
         } catch (error) {
+            setCoreStatus(false, 'The JamesAI desktop agent could not be reached. The system remains offline.');
+            terminalState.textContent = 'AGENT OFFLINE';
             document.getElementById('hardware-state').textContent = 'DESKTOP AGENT NOT FOUND';
             document.getElementById('telemetry-footnote').textContent =
                 'Desktop agent is offline. Launch the installed JamesAI app to enable local tools and hardware telemetry.';
@@ -85,14 +106,17 @@ document.addEventListener('DOMContentLoaded', () => {
             setMetric('cpu-value', 'cpu-bar', NaN);
             setMetric('ram-value', 'ram-bar', NaN);
             setMetric('gpu-value', 'gpu-bar', NaN);
-            setService('local-ai', 'NOT LINKED', 'Available in installed desktop app', false);
-            setService('ollama', 'NOT LINKED', 'Local runtime not accessible from public Pages', false);
+            setService('web', 'PAGE LOADED', 'Public interface only; AI is not connected', false);
+            setService('local-ai', 'NOT LINKED', 'Waiting for a reachable desktop agent and AI model', false);
+            setService('ollama', 'NOT LINKED', 'Local runtime not accessible', false);
+            const onlineCount = document.querySelectorAll('.connection-card.is-online').length;
+            document.getElementById('connection-count').textContent =
+                String(onlineCount).padStart(2, '0') + ' / 08 ONLINE';
         }
     }
 
     const targetInput = document.getElementById('target-input');
     const terminalState = document.getElementById('terminal-state');
-    const isLocalApp = ['127.0.0.1', 'localhost'].includes(window.location.hostname);
 
     async function runTool(tool, target) {
         if (!isLocalApp) {
@@ -141,13 +165,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 (data.lines || [JSON.stringify(data)]).forEach(line => appendLog(line));
                 appendLog('[SUCCESS] ' + tool.toUpperCase() + ' completed.');
             }
-            terminalState.textContent = 'LOCAL AGENT READY';
-            statusText.textContent = tool.toUpperCase() + ' COMPLETE';
-            reactor.style.filter = 'drop-shadow(0 0 15px #48ffd0)';
+            terminalState.textContent = 'TASK COMPLETE';
         } catch (error) {
             appendLog('[ERROR] ' + error.message);
             terminalState.textContent = 'TASK FAILED';
-            statusText.textContent = 'TASK FAILED';
         } finally {
             if (button) {
                 button.disabled = false;
