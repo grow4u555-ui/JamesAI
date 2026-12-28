@@ -8,6 +8,7 @@ import datetime
 import html
 import ipaddress
 import json
+import os
 import shutil
 import socket
 import ssl
@@ -105,11 +106,31 @@ def run_local_chat(message):
     return {"ok": True, "model": model_name, "response": answer}
 
 
-def get_gpu_info():
+def find_nvidia_smi():
     executable = shutil.which("nvidia-smi")
+    if executable:
+        return executable
+    candidates = []
+    program_files = os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles")
+    system_root = os.environ.get("SystemRoot", r"C:\\Windows")
+    if program_files:
+        candidates.append(Path(program_files) / "NVIDIA Corporation" / "NVSMI" / "nvidia-smi.exe")
+    candidates.extend([
+        Path(system_root) / "System32" / "nvidia-smi.exe",
+        Path(system_root) / "Sysnative" / "nvidia-smi.exe",
+    ])
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def get_gpu_info():
+    executable = find_nvidia_smi()
     if not executable:
         return {"available": False, "name": None, "utilization_percent": None,
-                "memory_total_mb": None, "memory_used_mb": None}
+                "memory_total_mb": None, "memory_used_mb": None,
+                "error": "nvidia-smi was not found in PATH or standard NVIDIA driver folders"}
     try:
         result = subprocess.run(
             [executable, "--query-gpu=name,utilization.gpu,memory.total,memory.used",
@@ -122,14 +143,61 @@ def get_gpu_info():
         return {"available": True, "name": name,
                 "utilization_percent": int(float(utilization)),
                 "memory_total_mb": int(float(memory_total)),
-                "memory_used_mb": int(float(memory_used))}
-    except (subprocess.SubprocessError, ValueError, IndexError, OSError):
+                "memory_used_mb": int(float(memory_used)), "error": None}
+    except (subprocess.SubprocessError, ValueError, IndexError, OSError) as exc:
         return {"available": False, "name": None, "utilization_percent": None,
-                "memory_total_mb": None, "memory_used_mb": None}
+                "memory_total_mb": None, "memory_used_mb": None, "error": str(exc)[:180]}
+
+
+def find_ollama_executable():
+    executable = shutil.which("ollama")
+    if executable:
+        return executable
+    local_app_data = os.environ.get("LOCALAPPDATA")
+    candidates = []
+    if local_app_data:
+        candidates.extend([
+            Path(local_app_data) / "Programs" / "Ollama" / "ollama.exe",
+            Path(local_app_data) / "Programs" / "Ollama" / "ollama app.exe",
+        ])
+    program_files = os.environ.get("ProgramW6432") or os.environ.get("ProgramFiles")
+    if program_files:
+        candidates.append(Path(program_files) / "Ollama" / "ollama.exe")
+    for candidate in candidates:
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def start_ollama_service():
+    executable = find_ollama_executable()
+    if not executable:
+        return {"ok": False, "installed": False,
+                "message": "Ollama was not found. Install it first from https://ollama.com/download/windows"}
+    try:
+        subprocess.Popen(
+            [executable, "serve"],
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) |
+                          getattr(subprocess, "DETACHED_PROCESS", 0),
+            close_fds=True
+        )
+    except OSError as exc:
+        return {"ok": False, "installed": True, "message": "Could not start Ollama: " + str(exc)[:180]}
+    for _ in range(20):
+        try:
+            response = requests.get(OLLAMA_TAGS_URL, timeout=1)
+            response.raise_for_status()
+            return {"ok": True, "installed": True, "message": "Ollama is running and responding."}
+        except requests.RequestException:
+            time.sleep(0.5)
+    return {"ok": False, "installed": True,
+            "message": "Ollama launch was requested, but its API did not respond within 10 seconds."}
 
 
 def get_ollama_info():
-    installed = shutil.which("ollama") is not None
+    executable = find_ollama_executable()
+    installed = executable is not None
     try:
         response = requests.get(OLLAMA_TAGS_URL, timeout=1.5)
         response.raise_for_status()
@@ -327,6 +395,10 @@ class JamesAIHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
         global LAST_ASSESSMENT
         parsed = urlparse(self.path)
+        if parsed.path == "/api/actions/start-ollama":
+            result = start_ollama_service()
+            self._send_json(result, 200 if result.get("ok") else 503)
+            return
         if parsed.path == "/api/agents/run":
             try:
                 length = int(self.headers.get("Content-Length", "0"))

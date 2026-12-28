@@ -90,20 +90,48 @@ document.addEventListener('DOMContentLoaded', () => {
             let fix = guidance.fix;
             let issue = guidance.issue;
 
+            let action = guidance.action;
             if (service === 'ollama' && state === 'STOPPED') {
-                issue = 'Ollama is installed but its local service is stopped.';
-                fix = 'Open Ollama from the Windows Start menu, wait for its service to start, then press RECHECK.';
+                issue = 'Ollama is installed but its local API is not responding.';
+                fix = 'Click START OLLAMA. JamesAI will start the local Ollama service, wait for its API, and refresh the model list.';
+                action = 'START OLLAMA';
             } else if (service === 'ollama' && state === 'NOT INSTALLED') {
                 issue = 'Ollama was not found on this computer.';
-                fix = 'Install Ollama on this PC, download a model such as qwen3.5:4b, then launch JamesAI again.';
+                fix = 'Install Ollama for Windows, open it once, then return here and press RECHECK. After that download a model.';
+                action = 'INSTALL OLLAMA';
             } else if (service === 'local-ai' && state === 'NOT READY' && detail) {
                 issue = detail;
             } else if (service === 'agents' && detail) {
                 issue = detail;
             }
 
-            issues.push({ service, title: guidance.title, state, issue, fix, action: guidance.action });
+            issues.push({ service, title: guidance.title, state, issue, fix, action });
         });
+
+        const desktopUnavailable = document.getElementById('hardware-state')?.textContent.includes('DESKTOP AGENT NOT FOUND');
+        if (desktopUnavailable) {
+            issues.unshift({
+                service: 'desktop-agent',
+                title: 'JAMESAI DESKTOP AGENT',
+                state: 'NOT RUNNING',
+                issue: 'GitHub Pages cannot read this PC hardware directly. The local Windows desktop service is not responding.',
+                fix: 'Install JamesAI for Windows, launch it, keep it running, then click RECHECK. CPU and RAM will appear after the desktop agent connects.',
+                action: 'OPEN DESKTOP APP'
+            });
+        }
+
+        const gpuUnavailable = document.getElementById('hardware-state')?.textContent === 'DESKTOP LINK ACTIVE' &&
+            document.getElementById('gpu-value')?.textContent === '--';
+        if (gpuUnavailable) {
+            issues.push({
+                service: 'gpu-driver',
+                title: 'NVIDIA GPU TELEMETRY',
+                state: 'NOT DETECTED',
+                issue: 'The desktop agent is running, but nvidia-smi could not read the NVIDIA driver.',
+                fix: 'Install or update the NVIDIA Windows driver, then confirm nvidia-smi works in Command Prompt and press RECHECK.',
+                action: 'NVIDIA DRIVER HELP'
+            });
+        }
 
         list.replaceChildren();
         if (!issues.length) {
@@ -134,10 +162,46 @@ document.addEventListener('DOMContentLoaded', () => {
             action.type = 'button';
             action.className = 'diagnostic-action';
             action.textContent = item.action;
-            action.addEventListener('click', () => {
+            action.addEventListener('click', async () => {
+                if (item.service === 'desktop-agent') {
+                    const opened = window.open(LOCAL_AGENT_ORIGIN, '_blank');
+                    appendLog(opened
+                        ? '[CONNECT] Opening the local JamesAI desktop service. If it does not open, install and launch JamesAI for Windows first.'
+                        : '[ACTION REQUIRED] Install and launch JamesAI for Windows, then press RECHECK.');
+                    return;
+                }
+                if (item.service === 'ollama' && item.state === 'STOPPED') {
+                    action.disabled = true;
+                    action.textContent = 'STARTING...';
+                    try {
+                        const response = await fetch(API_BASE + '/api/actions/start-ollama', {
+                            method: 'POST', cache: 'no-store'
+                        });
+                        const result = await response.json();
+                        if (!response.ok || !result.ok) throw new Error(result.message || 'Could not start Ollama.');
+                        appendLog('[SUCCESS] ' + result.message);
+                        await refreshHardware();
+                    } catch (error) {
+                        appendLog('[ERROR] ' + error.message + ' Launch Ollama manually, then press RECHECK.');
+                    } finally {
+                        action.disabled = false;
+                        action.textContent = 'START OLLAMA';
+                    }
+                    return;
+                }
+                if (item.service === 'ollama' && item.state === 'NOT INSTALLED') {
+                    window.open('https://ollama.com/download/windows', '_blank', 'noopener');
+                    appendLog('[SETUP] Download and install Ollama for Windows. Then return and press RECHECK.');
+                    return;
+                }
+                if (item.service === 'gpu-driver') {
+                    window.open('https://www.nvidia.com/Download/index.aspx', '_blank', 'noopener');
+                    appendLog('[SETUP] Install/update the NVIDIA driver, then restart JamesAI and press RECHECK.');
+                    return;
+                }
                 const connect = document.querySelector('[data-connect="' + item.service + '"]');
                 if (connect) connect.click();
-                else appendLog('[INFO] Use the desktop app settings to configure ' + item.title + '.');
+                else appendLog('[INFO] Open the installed JamesAI desktop app to configure ' + item.title + '.');
             });
             row.append(copy, action);
             list.appendChild(row);
@@ -168,7 +232,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!data.ok) throw new Error('Telemetry endpoint returned an error');
 
             document.getElementById('hardware-state').textContent = 'DESKTOP LINK ACTIVE';
-            document.getElementById('telemetry-footnote').textContent = 'Telemetry is read from this computer by the local JamesAI desktop service.';
+            document.getElementById('telemetry-footnote').textContent = 'CPU and RAM are read live from this PC. GPU telemetry requires a working NVIDIA driver and nvidia-smi.';
             document.querySelector('.hardware-monitor').classList.add('is-live');
             setMetric('cpu-value', 'cpu-bar', data.cpu_percent);
             setMetric('ram-value', 'ram-bar', data.ram?.used_percent);
@@ -179,7 +243,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 document.getElementById('gpu-name').textContent = '(' + data.gpu.name + ')';
             } else {
                 setMetric('gpu-value', 'gpu-bar', NaN);
-                document.getElementById('gpu-name').textContent = '(NVIDIA GPU NOT DETECTED)';
+                document.getElementById('gpu-name').textContent = '(NVIDIA DRIVER TOOL UNAVAILABLE)';
             }
 
             const ollama = data.ollama || {};
@@ -216,8 +280,9 @@ document.addEventListener('DOMContentLoaded', () => {
             setCoreStatus(false, 'The JamesAI desktop agent could not be reached. The system remains offline.');
             terminalState.textContent = 'AGENT OFFLINE';
             document.getElementById('hardware-state').textContent = 'DESKTOP AGENT NOT FOUND';
+            document.querySelector('.hardware-monitor').classList.remove('is-live');
             document.getElementById('telemetry-footnote').textContent =
-                'Desktop agent is offline. Launch the installed JamesAI app to enable local tools and hardware telemetry.';
+                'CPU/RAM/GPU are not shown because the local Windows desktop agent is not running. Install and launch JamesAI on this PC, then press RECHECK.';
             document.getElementById('ollama-summary').textContent = 'OLLAMA: LOCAL CONNECTION UNAVAILABLE';
             document.getElementById('model-list').textContent = 'Open the installed desktop app to detect local models.';
             setMetric('cpu-value', 'cpu-bar', NaN);
