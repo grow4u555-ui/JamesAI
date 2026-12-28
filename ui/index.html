@@ -81,15 +81,20 @@
         </main>
 
         <aside class="panel right-panel glass">
-            <div class="panel-heading"><h2>MULTI-AGENT TERMINAL</h2><span class="demo-tag">LOCAL AGENT LINK</span></div>
-            <div class="agent-badge-group">
-                <span class="badge">Recon</span><span class="badge">VulnScan</span>
-                <span class="badge">Exploit</span><span class="badge">PDFGen</span>
+            <div class="panel-heading"><h2>MULTI-AGENT TERMINAL</h2><span class="terminal-state" id="terminal-state">LOCAL AGENT READY</span></div>
+            <div class="tool-toolbar" aria-label="Security tools">
+                <input id="target-input" type="text" placeholder="Target URL or domain (example.com)" autocomplete="url" aria-label="Authorized target">
+                <div class="agent-badge-group">
+                    <button class="tool-button" type="button" data-tool="recon">RECON</button>
+                    <button class="tool-button" type="button" data-tool="vulnscan">VULNSCAN</button>
+                    <button class="tool-button" type="button" data-tool="exploit">EXPLOIT</button>
+                    <button class="tool-button" type="button" data-tool="pdfgen">PDFGEN</button>
+                </div>
             </div>
             <div class="terminal-box" id="terminal" aria-live="polite">
-                <p class="term-line">[SYSTEM] JamesAI interface initialized.</p>
-                <p class="term-line">[STATUS] Waiting for local JamesAI services.</p>
-                <p class="term-line">[INFO] Use CONNECT beside a service to open its local setup.</p>
+                <p class="term-line">[SYSTEM] JamesAI terminal initialized.</p>
+                <p class="term-line">[STATUS] Waiting for a local desktop agent connection.</p>
+                <p class="term-line">[READY] Select a tool and enter an authorized target.</p>
             </div>
         </aside>
 
