@@ -86,3 +86,11 @@ button:hover{filter:brightness(1.12)}
 .tool-button{padding:8px 11px;border:1px solid rgba(0,243,255,.4);border-radius:5px;background:rgba(0,110,220,.16);color:var(--cyan);font-size:.58rem;letter-spacing:.6px}
 .tool-button:hover{background:rgba(0,243,255,.2);box-shadow:0 0 12px rgba(0,243,255,.2)}
 .tool-button:disabled{opacity:.5;cursor:wait}
+
+
+/* Main reactor only reports ONLINE after a real local AI model is detected. */
+.status-label.is-offline{color:var(--amber);text-shadow:0 0 10px rgba(255,200,87,.55)}
+.status-label.is-online{color:var(--green);text-shadow:0 0 12px var(--green)}
+.arc-reactor.is-offline{filter:drop-shadow(0 0 10px rgba(255,200,87,.3));opacity:.72}
+.arc-reactor.is-offline .outer-ring{border-color:var(--amber);box-shadow:0 0 12px rgba(255,200,87,.35)}
+.arc-reactor.is-online{filter:drop-shadow(0 0 18px var(--green))}
