@@ -16,6 +16,9 @@ import subprocess
 import threading
 import time
 import webbrowser
+import sys
+
+from sandbox.diagnostics import build_diagnostics, validate_model_id
 
 import psutil
 import requests
@@ -219,6 +222,60 @@ def get_system_info():
                     "total_gb": round(memory.total / (1024 ** 3), 1),
                     "used_gb": round(memory.used / (1024 ** 3), 1)},
             "gpu": get_gpu_info(), "ollama": ollama, "ai": get_ai_health()}
+
+def get_diagnostics():
+    snapshot = get_system_info()
+    snapshot["checked_at"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    return build_diagnostics(snapshot)
+
+
+def run_repair_action(action, payload):
+    """Run only explicit, allow-listed repairs. Never accept arbitrary commands."""
+    if action == "start-ollama":
+        return start_ollama_service()
+
+    if action == "install-model":
+        if payload.get("confirm") is not True:
+            raise ValueError("Model download requires explicit confirmation.")
+        model = validate_model_id(payload.get("model", ""))
+        executable = find_ollama_executable()
+        if not executable:
+            raise RuntimeError("Ollama is not installed. Install it first.")
+        if not get_ollama_info().get("running"):
+            started = start_ollama_service()
+            if not started.get("ok"):
+                raise RuntimeError(started.get("message", "Could not start Ollama."))
+        result = subprocess.run(
+            [executable, "pull", model], capture_output=True, text=True,
+            timeout=1800, check=False
+        )
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "Ollama model download failed.")[-1200:]
+            raise RuntimeError(detail)
+        return {"ok": True, "message": "Model downloaded successfully: " + model}
+
+    if action == "repair-dependencies":
+        if payload.get("confirm") is not True:
+            raise ValueError("Dependency repair requires explicit confirmation.")
+        requirements = Path(__file__).resolve().parent / "sandbox" / "requirements.txt"
+        if not requirements.is_file():
+            raise RuntimeError("JamesAI requirements file is missing.")
+        result = subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
+             "-r", str(requirements)],
+            capture_output=True, text=True, timeout=900, check=False
+        )
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "Dependency repair failed.")[-1200:]
+            raise RuntimeError(detail)
+        return {"ok": True, "message": "JamesAI dependencies repaired in its Python environment."}
+
+    if action == "retest-ai":
+        ollama = get_ollama_info()
+        schedule_ai_probe(ollama)
+        return {"ok": True, "message": "Local AI health test queued. Press RECHECK in a few seconds."}
+
+    raise ValueError("This repair action is not allow-listed.")
 
 
 def normalize_target(value):
@@ -522,6 +579,9 @@ class JamesAIHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/system":
             self._send_json(get_system_info())
             return
+        if parsed.path == "/api/diagnostics":
+            self._send_json(get_diagnostics())
+            return
         if parsed.path == "/api/ollama":
             self._send_json(get_ollama_info())
             return
@@ -540,6 +600,18 @@ class JamesAIHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/actions/start-ollama":
             result = start_ollama_service()
             self._send_json(result, 200 if result.get("ok") else 503)
+            return
+        if parsed.path == "/api/diagnostics/repair":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length > 2048:
+                    raise ValueError("Repair request is too large.")
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                result = run_repair_action(payload.get("action", ""), payload)
+                self._send_json(result, 200 if result.get("ok") else 400)
+            except (ValueError, RuntimeError, OSError, subprocess.SubprocessError,
+                    json.JSONDecodeError) as exc:
+                self._send_json({"ok": False, "message": str(exc)[:1200]}, 400)
             return
         if parsed.path == "/api/agents/run":
             try:
