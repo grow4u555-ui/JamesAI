@@ -343,10 +343,14 @@ document.addEventListener('DOMContentLoaded', () => {
         terminalState.textContent = tool.toUpperCase() + ' RUNNING';
         appendLog('[TASK] ' + tool.toUpperCase() + (target ? ' -> ' + target : ' -> latest assessment'));
         try {
-            const response = await fetch('/api/tools/' + tool, {
+            const endpoint = tool === 'web-audit' ? '/api/security/assess' : '/api/tools/' + tool;
+            const payload = tool === 'web-audit'
+                ? { target, authorization_confirmed: true }
+                : { target };
+            const response = await fetch(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ target })
+                body: JSON.stringify(payload)
             });
             if (!response.ok) {
                 let message = 'Request failed (' + response.status + ')';
@@ -364,7 +368,19 @@ document.addEventListener('DOMContentLoaded', () => {
                 appendLog('[SUCCESS] PDF report generated and downloaded.');
             } else {
                 const data = await response.json();
-                (data.lines || [JSON.stringify(data)]).forEach(line => appendLog(line));
+                if (tool === 'web-audit') {
+                    appendLog('[WEB AUDIT] HTTP ' + data.http_status + ' | ' + data.target);
+                    appendLog('[SUMMARY] ' + data.summary.total + ' observation(s): ' +
+                        data.summary.medium + ' medium, ' + data.summary.low + ' low, ' + data.summary.info + ' info.');
+                    (data.findings || []).forEach(item => {
+                        appendLog('[' + item.severity.toUpperCase() + '] ' + item.title);
+                        appendLog('Evidence: ' + item.evidence);
+                        appendLog('Fix: ' + item.remediation);
+                    });
+                    appendLog('[SCOPE] ' + data.scope);
+                } else {
+                    (data.lines || [JSON.stringify(data)]).forEach(line => appendLog(line));
+                }
                 appendLog('[SUCCESS] ' + tool.toUpperCase() + ' completed.');
             }
             terminalState.textContent = 'TASK COMPLETE';
@@ -442,7 +458,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const params = new URLSearchParams(window.location.search);
     const requestedTool = params.get('tool');
-    if (requestedTool && ['recon', 'vulnscan', 'exploit', 'pdfgen'].includes(requestedTool)) {
+    if (requestedTool && ['recon', 'vulnscan', 'exploit', 'pdfgen', 'web-audit'].includes(requestedTool)) {
         targetInput.value = params.get('target') || '';
         if (isLocalApp) window.setTimeout(() => runTool(requestedTool, targetInput.value.trim()), 500);
     }
