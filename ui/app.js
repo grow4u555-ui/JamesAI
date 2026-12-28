@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const isLocalApp = ['127.0.0.1', 'localhost'].includes(window.location.hostname);
     const LOCAL_AGENT_ORIGIN = 'http://127.0.0.1:8765';
     const API_BASE = isLocalApp ? '' : LOCAL_AGENT_ORIGIN;
+    let latestDiagnostics = null;
 
     function setCoreStatus(online, detail) {
         // The reactor is a background layer; keep status updates safe if markup changes.
@@ -86,131 +87,128 @@ document.addEventListener('DOMContentLoaded', () => {
         const summary = document.getElementById('diagnostics-summary');
         if (!list || !summary) return;
 
-        const issues = [];
-        Object.entries(diagnosticGuidance).forEach(([service, guidance]) => {
-            const card = document.querySelector('[data-service="' + service + '"]');
-            if (!card || card.classList.contains('is-online')) return;
-            const state = card.querySelector('.connection-state')?.textContent.trim() || 'UNKNOWN';
-            const detail = card.querySelector('.connection-copy small')?.textContent.trim() || '';
-            let fix = guidance.fix;
-            let issue = guidance.issue;
-
-            let action = guidance.action;
-            if (service === 'ollama' && state === 'STOPPED') {
-                issue = 'Ollama is installed but its local API is not responding.';
-                fix = 'Click START OLLAMA. JamesAI will start the local Ollama service, wait for its API, and refresh the model list.';
-                action = 'START OLLAMA';
-            } else if (service === 'ollama' && state === 'NOT INSTALLED') {
-                issue = 'Ollama was not found on this computer.';
-                fix = 'Install Ollama for Windows, open it once, then return here and press RECHECK. After that download a model.';
-                action = 'INSTALL OLLAMA';
-            } else if (service === 'local-ai' && state === 'NOT READY' && detail) {
-                issue = detail;
-            } else if (service === 'agents' && detail) {
-                issue = detail;
-            }
-
-            issues.push({ service, title: guidance.title, state, issue, fix, action });
-        });
-
-        const desktopUnavailable = document.getElementById('hardware-state')?.textContent.includes('DESKTOP AGENT NOT FOUND');
-        if (desktopUnavailable) {
-            issues.unshift({
-                service: 'desktop-agent',
-                title: 'JAMESAI DESKTOP AGENT',
-                state: 'NOT RUNNING',
-                issue: 'GitHub Pages cannot read this PC hardware directly. The local Windows desktop service is not responding.',
-                fix: 'Install JamesAI for Windows, launch it, keep it running, then click RECHECK. CPU and RAM will appear after the desktop agent connects.',
-                action: 'OPEN DESKTOP APP'
-            });
-        }
-
-        const gpuUnavailable = document.getElementById('hardware-state')?.textContent === 'DESKTOP LINK ACTIVE' &&
-            document.getElementById('gpu-value')?.textContent === '--';
-        if (gpuUnavailable) {
-            issues.push({
-                service: 'gpu-driver',
-                title: 'NVIDIA GPU TELEMETRY',
-                state: 'NOT DETECTED',
-                issue: 'The desktop agent is running, but nvidia-smi could not read the NVIDIA driver.',
-                fix: 'Install or update the NVIDIA Windows driver, then confirm nvidia-smi works in Command Prompt and press RECHECK.',
-                action: 'NVIDIA DRIVER HELP'
+        const issues = Array.isArray(latestDiagnostics?.issues) ? [...latestDiagnostics.issues] : [];
+        if (!latestDiagnostics) {
+            const desktopUnavailable = document.getElementById('hardware-state')?.textContent.includes('DESKTOP AGENT NOT FOUND');
+            if (desktopUnavailable) issues.push({
+                id: 'desktop-agent-unreachable', component: 'JAMESAI DESKTOP AGENT',
+                severity: 'critical', state: 'NOT RUNNING',
+                problem: 'The local Windows service is not responding. GitHub Pages cannot read this PC directly.',
+                solution: 'Install JamesAI for Windows, then click OPEN DESKTOP APP. Windows will launch the local service.',
+                action: 'launch-desktop'
             });
         }
 
         list.replaceChildren();
         if (!issues.length) {
-            summary.textContent = 'ALL DETECTABLE CONNECTIONS ARE ONLINE';
+            summary.textContent = 'ALL IMPLEMENTED CHECKS PASSED';
             summary.classList.add('is-clear');
             const clear = document.createElement('p');
             clear.className = 'diagnostic-empty';
-            clear.textContent = 'No connection problems detected. JamesAI will keep monitoring the available services.';
+            clear.textContent = 'No detected runtime problems. JamesAI will continue monitoring this PC.';
             list.appendChild(clear);
+        } else {
+            summary.classList.remove('is-clear');
+            summary.textContent = issues.length + ' ISSUE' + (issues.length === 1 ? '' : 'S') + ' DETECTED  |  AVAILABLE RECOVERY ACTIONS';
+            issues.forEach(item => {
+                const row = document.createElement('div');
+                row.className = 'diagnostic-item';
+                const copy = document.createElement('div');
+                copy.className = 'diagnostic-copy';
+                const title = document.createElement('strong');
+                title.textContent = item.component + ' / ' + item.state;
+                const problem = document.createElement('span');
+                problem.textContent = 'PROBLEM: ' + item.problem;
+                const solution = document.createElement('span');
+                solution.textContent = 'SOLUTION: ' + item.solution;
+                copy.append(title, problem, solution);
+
+                const action = document.createElement('button');
+                action.type = 'button';
+                action.className = 'diagnostic-action';
+                action.textContent = item.action === 'start-ollama' ? 'FIX NOW' :
+                    item.action === 'install-model' ? 'DOWNLOAD MODEL' :
+                    item.action === 'repair-dependencies' ? 'REPAIR' :
+                    item.action === 'retest-ai' ? 'RETEST AI' :
+                    item.action === 'launch-desktop' ? 'OPEN DESKTOP APP' :
+                    item.action === 'open-ollama-installer' ? 'INSTALL OLLAMA' :
+                    item.action === 'open-gpu-driver-help' ? 'DRIVER HELP' : 'VIEW FIX';
+                action.addEventListener('click', () => runDiagnosticAction(item, action));
+                row.append(copy, action);
+                list.appendChild(row);
+            });
+        }
+
+        const capabilities = latestDiagnostics?.capabilities || [];
+        if (capabilities.length) {
+            const heading = document.createElement('p');
+            heading.className = 'diagnostic-empty';
+            heading.textContent = 'FEATURE AVAILABILITY (NOT CONNECTION ERRORS)';
+            list.appendChild(heading);
+            capabilities.forEach(capability => {
+                const row = document.createElement('div');
+                row.className = 'diagnostic-item';
+                const copy = document.createElement('div');
+                copy.className = 'diagnostic-copy';
+                const title = document.createElement('strong');
+                title.textContent = capability.id.toUpperCase() + ' / ' + capability.state;
+                const detail = document.createElement('span');
+                detail.textContent = capability.detail;
+                copy.append(title, detail);
+                row.appendChild(copy);
+                list.appendChild(row);
+            });
+        }
+    }
+
+    async function runDiagnosticAction(item, button) {
+        const action = item.action;
+        if (action === 'launch-desktop') {
+            appendLog('[LAUNCH] Requesting the installed JamesAI Windows app...');
+            window.location.href = 'jamesai://launch';
+            return;
+        }
+        if (action === 'open-ollama-installer') {
+            window.open('https://ollama.com/download/windows', '_blank', 'noopener');
+            appendLog('[SETUP] Install Ollama, open it once, then press RECHECK.');
+            return;
+        }
+        if (action === 'open-gpu-driver-help') {
+            window.open('https://www.nvidia.com/Download/index.aspx', '_blank', 'noopener');
+            appendLog('[SETUP] Update the NVIDIA driver, then restart JamesAI and press RECHECK.');
             return;
         }
 
-        summary.classList.remove('is-clear');
-        summary.textContent = issues.length + ' CONNECTION ISSUE' + (issues.length === 1 ? '' : 'S') + ' DETECTED  |  RECOMMENDED FIXES';
-        issues.forEach(item => {
-            const row = document.createElement('div');
-            row.className = 'diagnostic-item';
-            const copy = document.createElement('div');
-            copy.className = 'diagnostic-copy';
-            const title = document.createElement('strong');
-            title.textContent = item.title + '  /  ' + item.state;
-            const problem = document.createElement('span');
-            problem.textContent = 'ISSUE: ' + item.issue;
-            const solution = document.createElement('span');
-            solution.textContent = 'FIX: ' + item.fix;
-            copy.append(title, problem, solution);
-            const action = document.createElement('button');
-            action.type = 'button';
-            action.className = 'diagnostic-action';
-            action.textContent = item.action;
-            action.addEventListener('click', async () => {
-                if (item.service === 'desktop-agent') {
-                    const opened = window.open(LOCAL_AGENT_ORIGIN, '_blank');
-                    appendLog(opened
-                        ? '[CONNECT] Opening the local JamesAI desktop service. If it does not open, install and launch JamesAI for Windows first.'
-                        : '[ACTION REQUIRED] Install and launch JamesAI for Windows, then press RECHECK.');
-                    return;
-                }
-                if (item.service === 'ollama' && item.state === 'STOPPED') {
-                    action.disabled = true;
-                    action.textContent = 'STARTING...';
-                    try {
-                        const response = await fetch(API_BASE + '/api/actions/start-ollama', {
-                            method: 'POST', cache: 'no-store'
-                        });
-                        const result = await response.json();
-                        if (!response.ok || !result.ok) throw new Error(result.message || 'Could not start Ollama.');
-                        appendLog('[SUCCESS] ' + result.message);
-                        await refreshHardware();
-                    } catch (error) {
-                        appendLog('[ERROR] ' + error.message + ' Launch Ollama manually, then press RECHECK.');
-                    } finally {
-                        action.disabled = false;
-                        action.textContent = 'START OLLAMA';
-                    }
-                    return;
-                }
-                if (item.service === 'ollama' && item.state === 'NOT INSTALLED') {
-                    window.open('https://ollama.com/download/windows', '_blank', 'noopener');
-                    appendLog('[SETUP] Download and install Ollama for Windows. Then return and press RECHECK.');
-                    return;
-                }
-                if (item.service === 'gpu-driver') {
-                    window.open('https://www.nvidia.com/Download/index.aspx', '_blank', 'noopener');
-                    appendLog('[SETUP] Install/update the NVIDIA driver, then restart JamesAI and press RECHECK.');
-                    return;
-                }
-                const connect = document.querySelector('[data-connect="' + item.service + '"]');
-                if (connect) connect.click();
-                else appendLog('[INFO] Open the installed JamesAI desktop app to configure ' + item.title + '.');
+        const payload = { action };
+        if (action === 'install-model') {
+            const model = window.prompt('Enter the Ollama model ID to download. Example: qwen3.5:4b', 'qwen3.5:4b');
+            if (!model) return;
+            if (!window.confirm('Download model "' + model + '"? This may use several GB of internet data and disk space.')) return;
+            payload.model = model;
+            payload.confirm = true;
+        } else if (action === 'repair-dependencies') {
+            if (!window.confirm('Repair JamesAI Python dependencies inside its own virtual environment? This requires internet access.')) return;
+            payload.confirm = true;
+        }
+
+        button.disabled = true;
+        const previous = button.textContent;
+        button.textContent = 'WORKING...';
+        try {
+            const response = await fetch(API_BASE + '/api/diagnostics/repair', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload), cache: 'no-store'
             });
-            row.append(copy, action);
-            list.appendChild(row);
-        });
+            const result = await response.json();
+            if (!response.ok || !result.ok) throw new Error(result.message || 'Recovery action failed.');
+            appendLog('[RECOVERY] ' + result.message);
+            await refreshHardware();
+        } catch (error) {
+            appendLog('[RECOVERY ERROR] ' + error.message);
+        } finally {
+            button.disabled = false;
+            button.textContent = previous;
+        }
     }
 
     const setMetric = (valueId, barId, value, suffix = '%') => {
@@ -235,6 +233,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!response.ok) throw new Error('Local desktop API unavailable');
             const data = await response.json();
             if (!data.ok) throw new Error('Telemetry endpoint returned an error');
+            try {
+                const diagnosticResponse = await fetch(API_BASE + '/api/diagnostics', { cache: 'no-store' });
+                latestDiagnostics = diagnosticResponse.ok ? await diagnosticResponse.json() : null;
+            } catch (_) { latestDiagnostics = null; }
 
             document.getElementById('hardware-state').textContent = 'DESKTOP LINK ACTIVE';
             document.getElementById('telemetry-footnote').textContent = 'CPU and RAM are read live from this PC. GPU telemetry requires a working NVIDIA driver and nvidia-smi.';
