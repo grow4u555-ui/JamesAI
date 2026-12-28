@@ -60,7 +60,7 @@ def schedule_ai_probe(ollama_info):
     if not ollama_info.get("running") or not ollama_info.get("models"):
         with AI_HEALTH_LOCK:
             AI_HEALTH.update({"state": "offline", "ready": False, "model": None,
-                              "last_check": time.time(), "message": "Ollama or an installed model is unavailable."})
+                              "last_check": 0.0, "message": "Ollama or an installed model is unavailable."})
         return
     now = time.time()
     with AI_HEALTH_LOCK:
