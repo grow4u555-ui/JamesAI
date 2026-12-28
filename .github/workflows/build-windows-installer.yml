@@ -3,6 +3,7 @@ name: Build JamesAI Windows Installer
 on:
   push:
     branches:
+      - main
       - feature/windows-one-click-installer
     paths:
       - "installer/**"
