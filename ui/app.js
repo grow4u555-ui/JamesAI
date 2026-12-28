@@ -10,12 +10,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const API_BASE = isLocalApp ? '' : LOCAL_AGENT_ORIGIN;
 
     function setCoreStatus(online, detail) {
-        statusText.textContent = online ? 'JAMESAI SYSTEM ONLINE' : 'JAMESAI SYSTEM OFFLINE';
-        statusText.classList.toggle('is-online', online);
-        statusText.classList.toggle('is-offline', !online);
-        reactor.classList.toggle('is-online', online);
-        reactor.classList.toggle('is-offline', !online);
-        if (detail) statusText.setAttribute('title', detail);
+        // The reactor is a background layer; keep status updates safe if markup changes.
+        if (statusText) {
+            statusText.textContent = online ? 'JAMESAI SYSTEM ONLINE' : 'JAMESAI SYSTEM OFFLINE';
+            statusText.classList.toggle('is-online', online);
+            statusText.classList.toggle('is-offline', !online);
+            if (detail) statusText.setAttribute('title', detail);
+        }
+        if (reactor) {
+            reactor.classList.toggle('is-online', online);
+            reactor.classList.toggle('is-offline', !online);
+        }
     }
 
     setCoreStatus(false, 'Waiting for a connected AI engine and at least one available model.');
@@ -456,6 +461,8 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    // Render a useful initial hint immediately; refresh with real local telemetry next.
+    renderDiagnostics();
     refreshHardware();
     window.setInterval(refreshHardware, 5000);
 });
