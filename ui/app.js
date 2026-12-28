@@ -31,6 +31,119 @@ document.addEventListener('DOMContentLoaded', () => {
         if (label) label.innerHTML = '<i></i> ' + state;
     };
 
+    const diagnosticGuidance = {
+        'local-ai': {
+            title: 'LOCAL AI ENGINE',
+            issue: 'The desktop AI engine is not reachable or has no responding model.',
+            fix: 'Launch the installed JamesAI desktop app. Then make sure Ollama is running and at least one model is installed.',
+            action: 'OPEN CONNECT'
+        },
+        'ollama': {
+            title: 'OLLAMA RUNTIME',
+            issue: 'The local Ollama service cannot currently be reached.',
+            fix: 'Start Ollama on this PC, then press RECHECK. If it is not installed, install Ollama and download a model.',
+            action: 'OPEN CONNECT'
+        },
+        'cloud': {
+            title: 'CLOUD MODEL ROUTER',
+            issue: 'No cloud provider credentials are configured.',
+            fix: 'If you want cloud models, open the desktop setup and add a provider API key. Local Ollama does not require a cloud key.',
+            action: 'OPEN SETUP'
+        },
+        'agents': {
+            title: 'MULTI-AGENT CORE',
+            issue: 'The multi-agent service is not ready.',
+            fix: 'Start the desktop agent, start Ollama, and confirm that a local model responds. Then recheck the connection.',
+            action: 'OPEN CONNECT'
+        },
+        'sandbox': {
+            title: 'SECURE SANDBOX',
+            issue: 'An isolated execution runtime has not been detected.',
+            fix: 'Install and configure the supported sandbox runtime in the JamesAI desktop app before enabling isolated task execution.',
+            action: 'OPEN SETUP'
+        },
+        'voice': {
+            title: 'VOICE INTERFACE',
+            issue: 'Microphone permission or a speech engine is not ready.',
+            fix: 'Allow microphone access for this site, check your Windows microphone input, and enable a supported speech engine.',
+            action: 'OPEN SETUP'
+        },
+        'memory': {
+            title: 'PERSONAL MEMORY',
+            issue: 'The local memory database is not configured.',
+            fix: 'Open the desktop app setup and initialize the local memory database before using persistent memory.',
+            action: 'OPEN SETUP'
+        }
+    };
+
+    function renderDiagnostics() {
+        const list = document.getElementById('diagnostics-list');
+        const summary = document.getElementById('diagnostics-summary');
+        if (!list || !summary) return;
+
+        const issues = [];
+        Object.entries(diagnosticGuidance).forEach(([service, guidance]) => {
+            const card = document.querySelector('[data-service="' + service + '"]');
+            if (!card || card.classList.contains('is-online')) return;
+            const state = card.querySelector('.connection-state')?.textContent.trim() || 'UNKNOWN';
+            const detail = card.querySelector('.connection-copy small')?.textContent.trim() || '';
+            let fix = guidance.fix;
+            let issue = guidance.issue;
+
+            if (service === 'ollama' && state === 'STOPPED') {
+                issue = 'Ollama is installed but its local service is stopped.';
+                fix = 'Open Ollama from the Windows Start menu, wait for its service to start, then press RECHECK.';
+            } else if (service === 'ollama' && state === 'NOT INSTALLED') {
+                issue = 'Ollama was not found on this computer.';
+                fix = 'Install Ollama on this PC, download a model such as qwen3.5:4b, then launch JamesAI again.';
+            } else if (service === 'local-ai' && state === 'NOT READY' && detail) {
+                issue = detail;
+            } else if (service === 'agents' && detail) {
+                issue = detail;
+            }
+
+            issues.push({ service, title: guidance.title, state, issue, fix, action: guidance.action });
+        });
+
+        list.replaceChildren();
+        if (!issues.length) {
+            summary.textContent = 'ALL DETECTABLE CONNECTIONS ARE ONLINE';
+            summary.classList.add('is-clear');
+            const clear = document.createElement('p');
+            clear.className = 'diagnostic-empty';
+            clear.textContent = 'No connection problems detected. JamesAI will keep monitoring the available services.';
+            list.appendChild(clear);
+            return;
+        }
+
+        summary.classList.remove('is-clear');
+        summary.textContent = issues.length + ' CONNECTION ISSUE' + (issues.length === 1 ? '' : 'S') + ' DETECTED  |  RECOMMENDED FIXES';
+        issues.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'diagnostic-item';
+            const copy = document.createElement('div');
+            copy.className = 'diagnostic-copy';
+            const title = document.createElement('strong');
+            title.textContent = item.title + '  /  ' + item.state;
+            const problem = document.createElement('span');
+            problem.textContent = 'ISSUE: ' + item.issue;
+            const solution = document.createElement('span');
+            solution.textContent = 'FIX: ' + item.fix;
+            copy.append(title, problem, solution);
+            const action = document.createElement('button');
+            action.type = 'button';
+            action.className = 'diagnostic-action';
+            action.textContent = item.action;
+            action.addEventListener('click', () => {
+                const connect = document.querySelector('[data-connect="' + item.service + '"]');
+                if (connect) connect.click();
+                else appendLog('[INFO] Use the desktop app settings to configure ' + item.title + '.');
+            });
+            row.append(copy, action);
+            list.appendChild(row);
+        });
+    }
+
     const setMetric = (valueId, barId, value, suffix = '%') => {
         const valueNode = document.getElementById(valueId);
         const barNode = document.getElementById(barId);
@@ -95,6 +208,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 setService('agents', 'OFFLINE', 'Requires Ollama and a working local model', false);
             }
 
+            renderDiagnostics();
             const onlineCount = document.querySelectorAll('.connection-card.is-online').length;
             document.getElementById('connection-count').textContent =
                 String(onlineCount).padStart(2, '0') + ' / 08 ONLINE';
@@ -113,10 +227,22 @@ document.addEventListener('DOMContentLoaded', () => {
             setService('local-ai', 'NOT LINKED', 'Waiting for a reachable desktop agent and AI model', false);
             setService('ollama', 'NOT LINKED', 'Local runtime not accessible', false);
             setService('agents', 'OFFLINE', 'Desktop agent is not reachable', false);
+            renderDiagnostics();
             const onlineCount = document.querySelectorAll('.connection-card.is-online').length;
             document.getElementById('connection-count').textContent =
                 String(onlineCount).padStart(2, '0') + ' / 08 ONLINE';
         }
+    }
+
+    const diagnosticsRefresh = document.getElementById('diagnostics-refresh');
+    if (diagnosticsRefresh) {
+        diagnosticsRefresh.addEventListener('click', async () => {
+            diagnosticsRefresh.disabled = true;
+            diagnosticsRefresh.textContent = 'SCANNING...';
+            await refreshHardware();
+            diagnosticsRefresh.disabled = false;
+            diagnosticsRefresh.textContent = 'RECHECK';
+        });
     }
 
     const targetInput = document.getElementById('target-input');
