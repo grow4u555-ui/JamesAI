@@ -62,6 +62,16 @@
         </aside>
 
         <main class="center-core">
+            <section class="diagnostics-panel" id="diagnostics-panel" aria-live="polite" aria-label="Connection diagnostics and fixes">
+                <div class="diagnostics-heading">
+                    <div><span class="diagnostics-kicker">JAMESAI SYSTEM SUPPORT</span><h2>CONNECTION DIAGNOSTICS</h2></div>
+                    <button class="diagnostics-refresh" id="diagnostics-refresh" type="button">RECHECK</button>
+                </div>
+                <div class="diagnostics-summary" id="diagnostics-summary">CHECKING CONNECTIONS...</div>
+                <div class="diagnostics-list" id="diagnostics-list">
+                    <p class="diagnostic-empty">Scanning desktop agent and connected services...</p>
+                </div>
+            </section>
             <section class="hardware-monitor" aria-label="Live hardware telemetry">
                 <div class="monitor-title"><span>LIVE HARDWARE TELEMETRY</span><small id="hardware-state">WAITING FOR DESKTOP AGENT</small></div>
                 <div class="metric-row"><div class="metric-label"><span>CPU LOAD</span><b id="cpu-value">--%</b></div><div class="metric-track"><i id="cpu-bar"></i></div></div>
