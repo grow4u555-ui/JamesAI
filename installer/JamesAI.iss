@@ -35,6 +35,12 @@ Source: "launch.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\JamesAI"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\launch.ps1"""; WorkingDir: "{app}"
 Name: "{autodesktop}\JamesAI"; Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\launch.ps1"""; WorkingDir: "{app}"; Tasks: desktopicon
 
+[Registry]
+; Register a Windows URL protocol for the dashboard launch action.
+Root: HKCU; Subkey: "Software\\Classes\\jamesai"; ValueType: string; ValueName: ""; ValueData: "URL:JamesAI Protocol"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\\Classes\\jamesai"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\\Classes\\jamesai\\shell\\open\\command"; ValueType: string; ValueName: ""; ValueData: "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ""{app}\\launch.ps1"" ""%1"""
+
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\setup.ps1"" {code:GetOllamaSwitch}"; StatusMsg: "Installing Python and JamesAI dependencies..."; Flags: waituntilterminated runascurrentuser
 
