@@ -64,7 +64,10 @@ def validate_authorized_target(target: str, authorization_confirmed: bool) -> tu
         raise ScopeError("The target did not resolve to a usable IP address.")
     if any(not address.is_global for address in addresses):
         raise ScopeError("Private, local, reserved and non-public network targets are blocked by this web assessment.")
-    normalized = parsed._replace(scheme=parsed.scheme.lower(), netloc=hostname if port in (80, 443) else f"{hostname}:{port}")
+    host_for_url = f"[{hostname}]" if ":" in hostname else hostname
+    default_port = 443 if parsed.scheme.lower() == "https" else 80
+    netloc = host_for_url if port == default_port else f"{host_for_url}:{port}"
+    normalized = parsed._replace(scheme=parsed.scheme.lower(), netloc=netloc, fragment="")
     return normalized.geturl(), hostname
 
 
