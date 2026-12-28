@@ -1,0 +1,45 @@
+name: Build JamesAI Windows Installer
+
+on:
+  push:
+    branches:
+      - feature/windows-one-click-installer
+    paths:
+      - "installer/**"
+      - "sandbox/**"
+      - "ui/**"
+      - "launcher.py"
+      - ".github/workflows/build-windows-installer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-installer:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $compiler)) {
+            $compiler = "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $compiler)) { throw "Inno Setup compiler was not found." }
+          & $compiler "installer\JamesAI.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: JamesAI-Windows-Installer
+          path: dist/JamesAI-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 14
