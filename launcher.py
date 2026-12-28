@@ -191,9 +191,32 @@ class JamesAIHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=str(ROOT), **kwargs)
 
+    def _send_cors_headers(self):
+        # Restrict browser access to the official Pages origin and local UI.
+        origin = self.headers.get("Origin", "")
+        allowed_origins = {
+            "https://grow4u555-ui.github.io",
+            "http://127.0.0.1:8765",
+            "http://localhost:8765",
+        }
+        if origin in allowed_origins:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+            if self.headers.get("Access-Control-Request-Private-Network") == "true":
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self._send_cors_headers()
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
     def _send_json(self, payload, status=200):
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
+        self._send_cors_headers()
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
@@ -234,6 +257,7 @@ class JamesAIHandler(SimpleHTTPRequestHandler):
                     raise ValueError("No assessment report exists yet. Run RECON or VULNSCAN first.")
                 body = make_pdf(LAST_ASSESSMENT)
                 self.send_response(200)
+                self._send_cors_headers()
                 self.send_header("Content-Type", "application/pdf")
                 self.send_header("Content-Disposition", 'attachment; filename="JamesAI-Security-Report.pdf"')
                 self.send_header("Content-Length", str(len(body)))
