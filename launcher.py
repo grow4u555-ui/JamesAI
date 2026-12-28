@@ -19,6 +19,7 @@ import webbrowser
 import psutil
 import requests
 from fpdf import FPDF
+from sandbox.local_agents import run_agent_pipeline
 
 ROOT = Path(__file__).resolve().parent / "ui"
 HOST = "127.0.0.1"
@@ -326,6 +327,27 @@ class JamesAIHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
         global LAST_ASSESSMENT
         parsed = urlparse(self.path)
+        if parsed.path == "/api/agents/run":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length > 12000:
+                    raise ValueError("Request is too large.")
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                task = payload.get("message", "")
+                pilot_mode = bool(payload.get("pilot_mode", True))
+                ollama = get_ollama_info()
+                if not ollama.get("running") or not ollama.get("models"):
+                    raise RuntimeError("Ollama is not running or no local model is installed.")
+                model_name = ollama["models"][0]["name"]
+                result = run_agent_pipeline(task, model_name, pilot_mode)
+                with AI_HEALTH_LOCK:
+                    AI_HEALTH.update({"state": "ready", "ready": True, "model": model_name,
+                                      "last_check": time.time(),
+                                      "message": "Multi-agent pipeline completed real local inference."})
+                self._send_json(result)
+            except (ValueError, RuntimeError, requests.RequestException, json.JSONDecodeError) as exc:
+                self._send_json({"ok": False, "error": str(exc)[:400]}, 400)
+            return
         if parsed.path == "/api/chat":
             try:
                 length = int(self.headers.get("Content-Length", "0"))

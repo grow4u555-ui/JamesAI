@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/windows-one-click-installer
+      - feature/local-multi-agent-pilot-mode
     paths:
       - "installer/**"
       - "sandbox/**"
@@ -22,6 +23,22 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install test dependency
+        run: python -m pip install requests
+
+      - name: Validate Python modules and run agent tests
+        shell: pwsh
+        run: |
+          python -m compileall -q launcher.py sandbox
+          if ($LASTEXITCODE -ne 0) { throw "Python syntax validation failed." }
+          python -m unittest sandbox.test_local_agents -v
+          if ($LASTEXITCODE -ne 0) { throw "Local agent tests failed." }
 
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress

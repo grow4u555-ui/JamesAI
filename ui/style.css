@@ -94,3 +94,10 @@ button:hover{filter:brightness(1.12)}
 .arc-reactor.is-offline{filter:drop-shadow(0 0 10px rgba(255,200,87,.3));opacity:.72}
 .arc-reactor.is-offline .outer-ring{border-color:var(--amber);box-shadow:0 0 12px rgba(255,200,87,.35)}
 .arc-reactor.is-online{filter:drop-shadow(0 0 18px var(--green))}
+
+
+/* Supervised local multi-agent Pilot Mode */
+.pilot-toggle{padding:11px 13px;border:1px solid rgba(0,243,255,.45);border-radius:7px;background:rgba(255,200,87,.09);color:var(--amber);font-size:.58rem;letter-spacing:.55px;white-space:nowrap}
+.pilot-toggle.is-active{border-color:rgba(72,255,208,.55);background:rgba(72,255,208,.1);color:var(--green);box-shadow:0 0 12px rgba(72,255,208,.12)}
+.pilot-toggle:focus-visible,.send-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+@media(max-width:620px){.pilot-toggle{padding:10px 9px;font-size:.48rem}}
