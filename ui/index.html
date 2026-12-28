@@ -1,36 +1,71 @@
 <!DOCTYPE html>
-<html lang="bn">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>JARVIS OS - Cyber Security HUD</title>
+    <meta name="theme-color" content="#030a16">
+    <title>JAMESAI - Cyber Security HUD</title>
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;800&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
     <div class="hud-container">
-        <!-- Left Panel: Telemetry Dashboard -->
         <aside class="panel left-panel glass">
-            <h2>SYSTEM TELEMETRY</h2>
-            <div class="metric">
-                <label>CPU USAGE <span id="cpu-val">24%</span></label>
-                <div class="progress-bar"><div class="fill" id="cpu-bar" style="width: 24%;"></div></div>
+            <div class="panel-heading">
+                <h2>SYSTEM CONNECTIONS</h2>
+                <span class="connection-count" id="connection-count">01 / 08 ONLINE</span>
             </div>
-            <div class="metric">
-                <label>RAM (16GB) <span id="ram-val">42%</span></label>
-                <div class="progress-bar"><div class="fill" id="ram-bar" style="width: 42%;"></div></div>
+
+            <div class="connection-list" id="connection-list" aria-live="polite">
+                <div class="connection-card is-online" data-service="web">
+                    <span class="connection-icon">WEB</span>
+                    <div class="connection-copy"><strong>JAMESAI WEB UI</strong><small>Public interface loaded</small></div>
+                    <span class="connection-state"><i></i> ONLINE</span>
+                </div>
+                <div class="connection-card is-pending" data-service="local-ai">
+                    <span class="connection-icon">AI</span>
+                    <div class="connection-copy"><strong>LOCAL AI ENGINE</strong><small>Available after desktop setup</small></div>
+                    <span class="connection-state"><i></i> NOT LINKED</span>
+                </div>
+                <div class="connection-card is-pending" data-service="ollama">
+                    <span class="connection-icon">OL</span>
+                    <div class="connection-copy"><strong>OLLAMA RUNTIME</strong><small>Local model service</small></div>
+                    <span class="connection-state"><i></i> NOT LINKED</span>
+                </div>
+                <div class="connection-card is-pending" data-service="cloud">
+                    <span class="connection-icon">API</span>
+                    <div class="connection-copy"><strong>CLOUD MODEL ROUTER</strong><small>Provider key not configured</small></div>
+                    <span class="connection-state"><i></i> NOT CONFIGURED</span>
+                </div>
+                <div class="connection-card is-pending" data-service="agents">
+                    <span class="connection-icon">AG</span>
+                    <div class="connection-copy"><strong>MULTI-AGENT CORE</strong><small>Backend service required</small></div>
+                    <span class="connection-state"><i></i> OFFLINE</span>
+                </div>
+                <div class="connection-card is-pending" data-service="sandbox">
+                    <span class="connection-icon">SB</span>
+                    <div class="connection-copy"><strong>SECURE SANDBOX</strong><small>Isolation runtime required</small></div>
+                    <span class="connection-state"><i></i> OFFLINE</span>
+                </div>
+                <div class="connection-card is-pending" data-service="voice">
+                    <span class="connection-icon">MIC</span>
+                    <div class="connection-copy"><strong>VOICE INTERFACE</strong><small>Browser permission / local speech engine</small></div>
+                    <span class="connection-state"><i></i> NOT READY</span>
+                </div>
+                <div class="connection-card is-pending" data-service="memory">
+                    <span class="connection-icon">MEM</span>
+                    <div class="connection-copy"><strong>PERSONAL MEMORY</strong><small>Local database setup required</small></div>
+                    <span class="connection-state"><i></i> NOT READY</span>
+                </div>
             </div>
-            <div class="metric">
-                <label>GPU (4GB VRAM) <span id="gpu-val">18%</span></label>
-                <div class="progress-bar"><div class="fill" id="gpu-bar" style="width: 18%;"></div></div>
+
+            <div class="telemetry-note">
+                <span class="pulse-dot"></span>
+                <p>LIVE DEVICE TELEMETRY<br><strong>Available in installed desktop app</strong></p>
             </div>
-            <div class="metric-status">
-                <p>ACTIVE ROUTER: <span class="highlight">Groq Llama 3.3 70B</span></p>
-                <p>OFFLINE ENGINE: <span class="highlight-alt">Ollama Ready</span></p>
-            </div>
+            <p class="panel-footnote">Connection indicators show verified browser-side availability only. Local services are not connected on this public demo.</p>
         </aside>
 
-        <!-- Center: Interactive Arc Reactor Core -->
         <main class="center-core">
             <div class="arc-reactor" id="reactor">
                 <div class="outer-ring"></div>
@@ -38,32 +73,28 @@
                 <div class="inner-core"></div>
                 <div class="glowing-center"></div>
             </div>
-            <div class="status-label" id="status-text">JARVIS SYSTEM ONLINE</div>
+            <div class="status-label" id="status-text">JAMESAI INTERFACE ONLINE</div>
         </main>
 
-        <!-- Right Panel: Multi-Agent Sandbox Terminal -->
         <aside class="panel right-panel glass">
-            <h2>MULTI-AGENT TERMINAL</h2>
+            <div class="panel-heading"><h2>MULTI-AGENT TERMINAL</h2><span class="demo-tag">PUBLIC DEMO</span></div>
             <div class="agent-badge-group">
-                <span class="badge active">Recon</span>
-                <span class="badge active">VulnScan</span>
-                <span class="badge active">Exploit</span>
-                <span class="badge active">PDFGen</span>
+                <span class="badge">Recon</span><span class="badge">VulnScan</span>
+                <span class="badge">Exploit</span><span class="badge">PDFGen</span>
             </div>
-            <div class="terminal-box" id="terminal">
-                <p class="term-line">[SYSTEM] JARVIS Sandbox v2.4 initialized...</p>
-                <p class="term-line">[MULTI-AGENT] CrewAI orchestrator listening on port 4000...</p>
+            <div class="terminal-box" id="terminal" aria-live="polite">
+                <p class="term-line">[SYSTEM] JamesAI public interface initialized.</p>
+                <p class="term-line">[STATUS] Demo mode. No AI backend is connected.</p>
+                <p class="term-line">[INFO] Install the desktop app to connect local services.</p>
             </div>
         </aside>
 
-        <!-- Bottom: Control Console & Voice Input -->
         <footer class="console-footer glass">
-            <button class="voice-btn" id="voice-trigger">🎙️</button>
-            <input type="text" id="user-input" placeholder="Ask JARVIS or give pentest command..." autocomplete="off">
-            <button class="send-btn" id="send-btn">EXECUTE</button>
+            <button class="voice-btn" id="voice-trigger" type="button" aria-label="Voice input">🎙️</button>
+            <input type="text" id="user-input" placeholder="Ask JAMESAI (demo interface)..." autocomplete="off">
+            <button class="send-btn" id="send-btn" type="button">EXECUTE</button>
         </footer>
     </div>
-
     <script src="app.js"></script>
 </body>
 </html>

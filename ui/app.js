@@ -5,58 +5,32 @@ document.addEventListener('DOMContentLoaded', () => {
     const statusText = document.getElementById('status-text');
     const reactor = document.getElementById('reactor');
 
-    // Send Message Handler
+    // The public GitHub Pages build has no access to the visitor's PC or local AI services.
+    // Keep connection labels honest until the desktop app/backend supplies real health checks.
+    const onlineCount = document.querySelectorAll('.connection-card.is-online').length;
+    document.getElementById('connection-count').textContent =
+        String(onlineCount).padStart(2, '0') + ' / 08 ONLINE';
+
+    const appendLog = (message) => {
+        const line = document.createElement('p');
+        line.className = 'term-line';
+        line.textContent = message;
+        terminal.appendChild(line);
+        terminal.scrollTop = terminal.scrollHeight;
+    };
+
     const handleSend = () => {
         const text = userInput.value.trim();
         if (!text) return;
-
-        // Append to Terminal
-        appendLog(`[USER] ${text}`);
+        appendLog('[YOU] ' + text);
+        appendLog('[NOTICE] Public demo only. Connect a JamesAI desktop backend to run AI tasks.');
         userInput.value = '';
-
-        // Change JARVIS State to Thinking
-        setJarvisState('THINKING...', 'thinking');
-
-        // Simulate Multi-Agent Workflow
-        setTimeout(() => {
-            appendLog('[AGENT: Recon] Target analysis started...');
-        }, 1000);
-
-        setTimeout(() => {
-            appendLog('[AGENT: Exploit] Generating POC script...');
-        }, 2500);
-
-        setTimeout(() => {
-            appendLog('[JARVIS] Execution complete. Report generated.');
-            setJarvisState('JARVIS SYSTEM ONLINE', 'online');
-        }, 4000);
+        statusText.textContent = 'BACKEND NOT CONNECTED';
+        reactor.style.filter = 'drop-shadow(0 0 15px #ffc857)';
     };
 
     sendBtn.addEventListener('click', handleSend);
-    userInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') handleSend();
+    userInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') handleSend();
     });
-
-    function appendLog(msg) {
-        const p = document.createElement('p');
-        p.className = 'term-line';
-        p.textContent = msg;
-        terminal.appendChild(p);
-        terminal.scrollTop = terminal.scrollHeight;
-    }
-
-    function setJarvisState(label, state) {
-        statusText.textContent = label;
-        if (state === 'thinking') {
-            reactor.style.filter = 'drop-shadow(0 0 25px #ff0055)';
-        } else {
-            reactor.style.filter = 'drop-shadow(0 0 15px #00f3ff)';
-        }
-    }
-
-    // Simulate Telemetry Fluctuations
-    setInterval(() => {
-        document.getElementById('cpu-val').textContent = `${Math.floor(20 + Math.random() * 15)}%`;
-        document.getElementById('ram-val').textContent = `${Math.floor(40 + Math.random() * 5)}%`;
-    }, 3000);
 });
