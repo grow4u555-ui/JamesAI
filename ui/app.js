@@ -169,10 +169,11 @@ document.addEventListener('DOMContentLoaded', () => {
             action.textContent = item.action;
             action.addEventListener('click', async () => {
                 if (item.service === 'desktop-agent') {
-                    const opened = window.open(LOCAL_AGENT_ORIGIN, '_blank');
-                    appendLog(opened
-                        ? '[CONNECT] Opening the local JamesAI desktop service. If it does not open, install and launch JamesAI for Windows first.'
-                        : '[ACTION REQUIRED] Install and launch JamesAI for Windows, then press RECHECK.');
+                    appendLog('[LAUNCH] Requesting the installed JamesAI Windows app...');
+                    // Windows opens this registered protocol and runs the installed launcher.
+                    // Browsers cannot execute CMD/Python directly for security reasons.
+                    window.location.href = 'jamesai://launch';
+                    appendLog('[LAUNCH] If Windows asks for permission, choose Open JamesAI. The app will start its local server and open the dashboard.');
                     return;
                 }
                 if (item.service === 'ollama' && item.state === 'STOPPED') {
