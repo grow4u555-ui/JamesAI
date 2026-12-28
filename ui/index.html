@@ -59,11 +59,15 @@
                 </div>
             </div>
 
-            <div class="telemetry-note">
-                <span class="pulse-dot"></span>
-                <p>LIVE DEVICE TELEMETRY<br><strong>Available in installed desktop app</strong></p>
-            </div>
-            <p class="panel-footnote">Connection indicators show verified browser-side availability only. Local services are not connected on this public demo.</p>
+            <section class="hardware-monitor" aria-label="Live hardware telemetry">
+                <div class="monitor-title"><span>LIVE HARDWARE TELEMETRY</span><small id="hardware-state">WAITING FOR DESKTOP AGENT</small></div>
+                <div class="metric-row"><div class="metric-label"><span>CPU LOAD</span><b id="cpu-value">--%</b></div><div class="metric-track"><i id="cpu-bar"></i></div></div>
+                <div class="metric-row"><div class="metric-label"><span>RAM <em id="ram-total">(-- GB)</em></span><b id="ram-value">--%</b></div><div class="metric-track"><i id="ram-bar"></i></div></div>
+                <div class="metric-row"><div class="metric-label"><span>GPU <em id="gpu-name">(NOT DETECTED)</em></span><b id="gpu-value">--</b></div><div class="metric-track"><i id="gpu-bar"></i></div></div>
+                <div class="ollama-summary" id="ollama-summary">OLLAMA: CHECKING LOCAL RUNTIME...</div>
+                <div class="model-list" id="model-list">NO MODEL DATA</div>
+            </section>
+            <p class="panel-footnote" id="telemetry-footnote">Live metrics are available only in the installed desktop app. GitHub Pages cannot read a visitor's PC.</p>
         </aside>
 
         <main class="center-core">
