@@ -7,6 +7,7 @@ on:
       - feature/windows-one-click-installer
       - feature/local-multi-agent-pilot-mode
       - feature/self-healing-diagnostics
+      - feature/security-assessment-foundation
     paths:
       - "installer/**"
       - "sandbox/**"
@@ -42,8 +43,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Python syntax validation failed." }
           python -c "import psutil, requests; from fpdf import FPDF; from sandbox.local_agents import run_agent_pipeline; import launcher; print('JamesAI desktop runtime imports OK')"
           if ($LASTEXITCODE -ne 0) { throw "Desktop runtime dependency/import validation failed." }
-          python -m unittest sandbox.test_local_agents sandbox.test_diagnostics -v
-          if ($LASTEXITCODE -ne 0) { throw "Agent and diagnostics tests failed." }
+          python -m unittest sandbox.test_local_agents sandbox.test_diagnostics sandbox.test_security_assessment -v
+          if ($LASTEXITCODE -ne 0) { throw "Agent, diagnostics and security assessment tests failed." }
 
       - name: Install Inno Setup
         run: choco install innosetup --yes --no-progress
