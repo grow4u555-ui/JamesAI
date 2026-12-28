@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/windows-one-click-installer
+      - feature/local-multi-agent-pilot-mode
     paths:
       - "installer/**"
       - "sandbox/**"
