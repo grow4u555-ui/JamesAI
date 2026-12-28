@@ -13,27 +13,37 @@ function Show-JamesAIError([string]$Message) {
     catch { Write-Host $Message -ForegroundColor Red; Read-Host "Press Enter to close" }
 }
 
+function Open-JamesAICmd([string]$Command) {
+    Start-Process -FilePath $env:ComSpec -WorkingDirectory $InstallDir -ArgumentList @("/k", $Command) | Out-Null
+}
+
 try {
     if (-not (Test-Path $PythonExe)) { throw "JamesAI setup is incomplete. Python environment not found at: $PythonExe. Run the installer again and allow setup to finish." }
     if (-not (Test-Path $Launcher)) { throw "JamesAI launcher.py is missing from: $InstallDir. Reinstall JamesAI." }
     New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
+
     try {
         $health = Invoke-RestMethod -Uri $HealthUrl -TimeoutSec 2
-        if ($health.ok -and $health.service -eq "JamesAI Desktop API") { Start-Process $AgentUrl; exit 0 }
-    } catch { }
-    $process = Start-Process -FilePath $PythonExe -ArgumentList @("`"$Launcher`"") -WorkingDirectory $InstallDir -WindowStyle Hidden -RedirectStandardOutput $StdoutLog -RedirectStandardError $StderrLog -PassThru
-    $ready = $false
-    for ($i = 0; $i -lt 30; $i++) {
-        Start-Sleep -Seconds 1
-        if ($process.HasExited) {
-            $errorText = if (Test-Path $StderrLog) { Get-Content $StderrLog -Raw -ErrorAction SilentlyContinue } else { "" }
-            if (-not $errorText) { $errorText = "Python process exited with code $($process.ExitCode)." }
-            throw "JamesAI service stopped during startup. $errorText Log: $StderrLog"
+        if ($health.ok -and $health.service -eq "JamesAI Desktop API") {
+            Open-JamesAICmd "echo JamesAI Desktop Agent is already running at $AgentUrl"
+            Start-Process $AgentUrl
+            exit 0
         }
-        try { $health = Invoke-RestMethod -Uri $HealthUrl -TimeoutSec 2; if ($health.ok -and $health.service -eq "JamesAI Desktop API") { $ready = $true; break } } catch { }
+    } catch { }
+
+    $q = [char]34
+    $command = 'cd /d ' + $q + $InstallDir + $q + ' && ' + $q + $PythonExe + $q + ' ' + $q + $Launcher + $q
+    Open-JamesAICmd $command
+
+    $ready = $false
+    for ($i = 0; $i -lt 40; $i++) {
+        Start-Sleep -Milliseconds 750
+        try {
+            $health = Invoke-RestMethod -Uri $HealthUrl -TimeoutSec 2
+            if ($health.ok -and $health.service -eq "JamesAI Desktop API") { $ready = $true; break }
+        } catch { }
     }
-    if (-not $ready) { throw "JamesAI did not become ready within 30 seconds. Check whether port 8765 is already in use. Logs: $LogDir" }
-    Start-Process $AgentUrl
+    if (-not $ready) { throw "JamesAI did not become ready. Check the open CMD window for the startup error. Logs: $LogDir" }
 } catch {
     Show-JamesAIError ($_.Exception.Message + " Logs: " + $LogDir)
     exit 1
