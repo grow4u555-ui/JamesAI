@@ -26,37 +26,37 @@
                     <span class="connection-icon">AI</span>
                     <div class="connection-copy"><strong>LOCAL AI ENGINE</strong><small>Available after desktop setup</small></div>
                     <span class="connection-state"><i></i> NOT LINKED</span>
-                </div>
+                <button class="connect-btn" type="button" data-connect="local-ai">CONNECT</button></div>
                 <div class="connection-card is-pending" data-service="ollama">
                     <span class="connection-icon">OL</span>
                     <div class="connection-copy"><strong>OLLAMA RUNTIME</strong><small>Local model service</small></div>
                     <span class="connection-state"><i></i> NOT LINKED</span>
-                </div>
+                <button class="connect-btn" type="button" data-connect="ollama">CONNECT</button></div>
                 <div class="connection-card is-pending" data-service="cloud">
                     <span class="connection-icon">API</span>
                     <div class="connection-copy"><strong>CLOUD MODEL ROUTER</strong><small>Provider key not configured</small></div>
                     <span class="connection-state"><i></i> NOT CONFIGURED</span>
-                </div>
+                <button class="connect-btn" type="button" data-connect="cloud">CONNECT</button></div>
                 <div class="connection-card is-pending" data-service="agents">
                     <span class="connection-icon">AG</span>
                     <div class="connection-copy"><strong>MULTI-AGENT CORE</strong><small>Backend service required</small></div>
                     <span class="connection-state"><i></i> OFFLINE</span>
-                </div>
+                <button class="connect-btn" type="button" data-connect="agents">CONNECT</button></div>
                 <div class="connection-card is-pending" data-service="sandbox">
                     <span class="connection-icon">SB</span>
                     <div class="connection-copy"><strong>SECURE SANDBOX</strong><small>Isolation runtime required</small></div>
                     <span class="connection-state"><i></i> OFFLINE</span>
-                </div>
+                <button class="connect-btn" type="button" data-connect="sandbox">CONNECT</button></div>
                 <div class="connection-card is-pending" data-service="voice">
                     <span class="connection-icon">MIC</span>
                     <div class="connection-copy"><strong>VOICE INTERFACE</strong><small>Browser permission / local speech engine</small></div>
                     <span class="connection-state"><i></i> NOT READY</span>
-                </div>
+                <button class="connect-btn" type="button" data-connect="voice">CONNECT</button></div>
                 <div class="connection-card is-pending" data-service="memory">
                     <span class="connection-icon">MEM</span>
                     <div class="connection-copy"><strong>PERSONAL MEMORY</strong><small>Local database setup required</small></div>
                     <span class="connection-state"><i></i> NOT READY</span>
-                </div>
+                <button class="connect-btn" type="button" data-connect="memory">CONNECT</button></div>
             </div>
 
             <section class="hardware-monitor" aria-label="Live hardware telemetry">
@@ -81,21 +81,21 @@
         </main>
 
         <aside class="panel right-panel glass">
-            <div class="panel-heading"><h2>MULTI-AGENT TERMINAL</h2><span class="demo-tag">PUBLIC DEMO</span></div>
+            <div class="panel-heading"><h2>MULTI-AGENT TERMINAL</h2><span class="demo-tag">LOCAL AGENT LINK</span></div>
             <div class="agent-badge-group">
                 <span class="badge">Recon</span><span class="badge">VulnScan</span>
                 <span class="badge">Exploit</span><span class="badge">PDFGen</span>
             </div>
             <div class="terminal-box" id="terminal" aria-live="polite">
-                <p class="term-line">[SYSTEM] JamesAI public interface initialized.</p>
-                <p class="term-line">[STATUS] Demo mode. No AI backend is connected.</p>
-                <p class="term-line">[INFO] Install the desktop app to connect local services.</p>
+                <p class="term-line">[SYSTEM] JamesAI interface initialized.</p>
+                <p class="term-line">[STATUS] Waiting for local JamesAI services.</p>
+                <p class="term-line">[INFO] Use CONNECT beside a service to open its local setup.</p>
             </div>
         </aside>
 
         <footer class="console-footer glass">
             <button class="voice-btn" id="voice-trigger" type="button" aria-label="Voice input">🎙️</button>
-            <input type="text" id="user-input" placeholder="Ask JAMESAI (demo interface)..." autocomplete="off">
+            <input type="text" id="user-input" placeholder="Ask JAMESAI..." autocomplete="off">
             <button class="send-btn" id="send-btn" type="button">EXECUTE</button>
         </footer>
     </div>

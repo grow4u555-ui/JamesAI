@@ -105,6 +105,22 @@ document.addEventListener('DOMContentLoaded', () => {
         if (event.key === 'Enter') handleSend();
     });
 
+    document.querySelectorAll('[data-connect]').forEach((button) => {
+        button.addEventListener('click', () => {
+            const service = button.dataset.connect;
+            const url = 'http://127.0.0.1:8765/connect?service=' + encodeURIComponent(service);
+            appendLog('[CONNECT] Opening local setup for ' + service.toUpperCase() + '...');
+            button.disabled = true;
+            button.textContent = 'OPENING';
+            const opened = window.open(url, '_blank', 'noopener');
+            window.setTimeout(() => {
+                button.disabled = false;
+                button.textContent = 'CONNECT';
+                if (!opened) appendLog('[INFO] Allow pop-ups, or open ' + url + ' manually. Start the JamesAI desktop app first.');
+            }, 1200);
+        });
+    });
+
     refreshHardware();
     window.setInterval(refreshHardware, 5000);
 });
