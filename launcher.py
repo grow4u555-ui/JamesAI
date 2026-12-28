@@ -13,6 +13,7 @@ import socket
 import ssl
 import subprocess
 import threading
+import time
 import webbrowser
 
 import psutil
@@ -24,6 +25,83 @@ HOST = "127.0.0.1"
 PORT = 8765
 OLLAMA_TAGS_URL = "http://127.0.0.1:11434/api/tags"
 LAST_ASSESSMENT = []
+AI_HEALTH = {"state": "unchecked", "ready": False, "model": None, "last_check": 0.0, "message": "AI inference test has not run."}
+AI_HEALTH_LOCK = threading.Lock()
+AI_PROBE_RUNNING = False
+
+
+def _probe_ollama_model(model_name):
+    global AI_PROBE_RUNNING
+    try:
+        response = requests.post(
+            "http://127.0.0.1:11434/api/generate",
+            json={"model": model_name, "prompt": "Reply with exactly: OK",
+                  "stream": False, "keep_alive": "30s",
+                  "options": {"num_predict": 4, "temperature": 0}},
+            timeout=(3, 55)
+        )
+        response.raise_for_status()
+        answer = response.json().get("response", "").strip()
+        if not answer:
+            raise RuntimeError("Ollama returned an empty model response.")
+        with AI_HEALTH_LOCK:
+            AI_HEALTH.update({"state": "ready", "ready": True, "model": model_name,
+                              "last_check": time.time(), "message": "Real local model inference succeeded."})
+    except (requests.RequestException, ValueError, RuntimeError) as exc:
+        with AI_HEALTH_LOCK:
+            AI_HEALTH.update({"state": "error", "ready": False, "model": model_name,
+                              "last_check": time.time(), "message": str(exc)[:220]})
+    finally:
+        AI_PROBE_RUNNING = False
+
+
+def schedule_ai_probe(ollama_info):
+    global AI_PROBE_RUNNING
+    if not ollama_info.get("running") or not ollama_info.get("models"):
+        with AI_HEALTH_LOCK:
+            AI_HEALTH.update({"state": "offline", "ready": False, "model": None,
+                              "last_check": time.time(), "message": "Ollama or an installed model is unavailable."})
+        return
+    now = time.time()
+    with AI_HEALTH_LOCK:
+        if now - AI_HEALTH["last_check"] < 90 or AI_PROBE_RUNNING:
+            return
+        AI_PROBE_RUNNING = True
+        AI_HEALTH.update({"state": "testing", "ready": False,
+                          "message": "Testing a real response from the local AI model..."})
+    model_name = ollama_info["models"][0]["name"]
+    threading.Thread(target=_probe_ollama_model, args=(model_name,), daemon=True).start()
+
+
+def get_ai_health():
+    with AI_HEALTH_LOCK:
+        return dict(AI_HEALTH)
+
+
+def run_local_chat(message):
+    message = (message or "").strip()
+    if not message:
+        raise ValueError("Write a message first.")
+    if len(message) > 12000:
+        raise ValueError("Message is too long (maximum 12,000 characters).")
+    ollama = get_ollama_info()
+    if not ollama.get("running") or not ollama.get("models"):
+        raise RuntimeError("Ollama is not running or no local model is installed.")
+    model_name = ollama["models"][0]["name"]
+    response = requests.post(
+        "http://127.0.0.1:11434/api/chat",
+        json={"model": model_name, "messages": [{"role": "user", "content": message}],
+              "stream": False, "keep_alive": "2m", "options": {"num_predict": 512}},
+        timeout=(3, 180)
+    )
+    response.raise_for_status()
+    answer = response.json().get("message", {}).get("content", "").strip()
+    if not answer:
+        raise RuntimeError("The local model returned an empty response.")
+    with AI_HEALTH_LOCK:
+        AI_HEALTH.update({"state": "ready", "ready": True, "model": model_name,
+                          "last_check": time.time(), "message": "A real local chat response was generated."})
+    return {"ok": True, "model": model_name, "response": answer}
 
 
 def get_gpu_info():
@@ -65,11 +143,13 @@ def get_ollama_info():
 
 def get_system_info():
     memory = psutil.virtual_memory()
-    return {"ok": True, "cpu_percent": psutil.cpu_percent(interval=0.25),
+    ollama = get_ollama_info()
+    schedule_ai_probe(ollama)
+    return {"ok": True, "cpu_percent": psutil.cpu_percent(interval=0.1),
             "ram": {"used_percent": memory.percent,
                     "total_gb": round(memory.total / (1024 ** 3), 1),
                     "used_gb": round(memory.used / (1024 ** 3), 1)},
-            "gpu": get_gpu_info(), "ollama": get_ollama_info()}
+            "gpu": get_gpu_info(), "ollama": ollama, "ai": get_ai_health()}
 
 
 def normalize_target(value):
@@ -234,6 +314,9 @@ class JamesAIHandler(SimpleHTTPRequestHandler):
         if parsed.path == "/api/ollama":
             self._send_json(get_ollama_info())
             return
+        if parsed.path == "/api/ai/health":
+            self._send_json({"ok": True, **get_ai_health()})
+            return
         if parsed.path.startswith("/api/"):
             self._send_json({"ok": False, "error": "API endpoint not found"}, 404)
             return
@@ -243,6 +326,16 @@ class JamesAIHandler(SimpleHTTPRequestHandler):
     def do_POST(self):
         global LAST_ASSESSMENT
         parsed = urlparse(self.path)
+        if parsed.path == "/api/chat":
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length > 16000:
+                    raise ValueError("Request is too large.")
+                payload = json.loads(self.rfile.read(length) or b"{}")
+                self._send_json(run_local_chat(payload.get("message", "")))
+            except (ValueError, RuntimeError, requests.RequestException, json.JSONDecodeError) as exc:
+                self._send_json({"ok": False, "error": str(exc)[:400]}, 400)
+            return
         if not parsed.path.startswith("/api/tools/"):
             self._send_json({"ok": False, "error": "Endpoint not found"}, 404)
             return
