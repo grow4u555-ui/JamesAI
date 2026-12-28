@@ -45,7 +45,8 @@ try {
 
     Write-Host "Installing JamesAI Python dependencies..." -ForegroundColor Cyan
     $Requirements = Join-Path $InstallDir "sandbox\requirements.txt"
-    & $VenvPython -m pip install -r $Requirements
+    if (-not (Test-Path $Requirements)) { throw "Dependency file is missing: $Requirements" }
+    & $VenvPython -m pip install --disable-pip-version-check -r $Requirements
     if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed. Check your internet connection and rerun setup." }
 
     if ($InstallOllama) {
